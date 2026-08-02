@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useCreation, CreatableTool, GhostObject } from './CreationContext';
 import { buildBoneChainFromPoints } from '../../rig/bones';
 import { buildBiped } from '../../rig/biped';
+import { getBipedParams } from '../../rig/bipedStore';
 
 interface Props {
   viewportType: 'perspective' | 'top' | 'front' | 'left';
