@@ -946,6 +946,11 @@ export const SidePanel = ({
                     </button>
                   );
                 })}
+                {createCat === 'systems' && armedTool === 'sys_biped' && (
+                  <div className="col-span-full mt-1">
+                    <BipedCreationPanel />
+                  </div>
+                )}
                 {(createCat === 'waltgame' || (createCat === 'geometry' && createCategory === 'waltgame')) && ([
                   { kind: 'Player',        label: 'Player' },
                   { kind: 'Camera',        label: 'Camera' },
