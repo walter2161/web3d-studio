@@ -1,4 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { buildBiped } from './rig/biped';
+import { getBipedParams } from './rig/bipedStore';
 import { MenuBar } from './MenuBar';
 import { ViewportGrid, ViewportLayout } from './ViewportGrid';
 import { SidePanel } from './SidePanel';
@@ -1146,7 +1148,14 @@ export const Studio3D = () => {
   // Max Character Studio generates the Bip01 skeleton at once.
   useEffect(() => {
     const onSpawnBiped = (e: Event) => {
-      const parts = (e as CustomEvent).detail?.parts as Array<{ name: string; position: [number, number, number]; geometry: any }> | undefined;
+      const detail = (e as CustomEvent).detail || {};
+      // Either pre-built parts (viewport drag) or params/origin (menu/MAXScript).
+      const parts = (detail.parts?.length
+        ? detail.parts
+        : buildBiped(
+            { ...getBipedParams(), ...(detail.params || {}), ...(detail.height ? { height: detail.height } : {}) },
+            detail.origin || [0, 0, 0],
+          )) as Array<{ name: string; position: [number, number, number]; geometry: any }> | undefined;
       if (!parts?.length) return;
       saveState();
       const stamp = Date.now();

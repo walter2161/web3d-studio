@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useCreation, CreatableTool, GhostObject } from './CreationContext';
 import { buildBoneChainFromPoints } from '../../rig/bones';
 import { buildBiped } from '../../rig/biped';
+import { getBipedParams } from '../../rig/bipedStore';
 
 interface Props {
   viewportType: 'perspective' | 'top' | 'front' | 'left';
@@ -615,7 +616,7 @@ export const CreationController = ({ viewportType, isActive, snapEnabled, snapGr
     const commitBiped = (origin: THREE.Vector3, height: number) => {
       // Fire a window event so Studio3D can spawn every bone_chain part in one
       // undoable batch. The context's single-object commit path is bypassed.
-      const parts = buildBiped(height, [origin.x, origin.y, origin.z]);
+      const parts = buildBiped({ ...getBipedParams(), height }, [origin.x, origin.y, origin.z]);
       window.dispatchEvent(new CustomEvent('r3-spawn-biped', { detail: { parts } }));
       setGhost(null);
     };

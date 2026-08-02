@@ -11,6 +11,7 @@ import { MaxRollout, MaxSpinner, MaxCheck, MaxSelect } from './r3/MaxParamPanel'
 import { PrintToolsPanel } from './print3d/PrintToolsPanel';
 import { EditableSplinePanel } from './r3/EditableSplinePanel';
 import { RigHierarchyPanel } from './r3/RigHierarchyPanel';
+import { BipedCreationPanel } from './r3/BipedCreationPanel';
 import { setSplineSel, getSplineSel, subscribeSplineSel } from './editable/splineSelStore';
 import type { SplineSubLevel } from './editable/EditableSpline';
 import { setModifierSub, GIZMO_MODIFIER_TYPES } from './r3/modifierSubStore';
@@ -945,6 +946,11 @@ export const SidePanel = ({
                     </button>
                   );
                 })}
+                {createCat === 'systems' && armedTool === 'sys_biped' && (
+                  <div className="col-span-full mt-1">
+                    <BipedCreationPanel />
+                  </div>
+                )}
                 {(createCat === 'waltgame' || (createCat === 'geometry' && createCategory === 'waltgame')) && ([
                   { kind: 'Player',        label: 'Player' },
                   { kind: 'Camera',        label: 'Camera' },
