@@ -29,6 +29,27 @@ export const MaterialMapBrowser = ({ open, onOpenChange }: MaterialMapBrowserPro
   const [showReflect, setShowReflect] = useState(true);
   const [selected, setSelected] = useState<string>('Standard');
 
+  const previewBackground = (() => {
+    switch (selected) {
+      case 'Standard':
+        return 'linear-gradient(135deg, #dfe7f1 0%, #6d7a8a 35%, #1b1f2b 100%)';
+      case 'Checker':
+        return 'repeating-linear-gradient(45deg, #dfe7ff 0 8px, #8aa3ff 8px 16px)';
+      case 'Gradient':
+        return 'linear-gradient(135deg, #ffb703 0%, #fb8500 30%, #023047 100%)';
+      case 'Noise':
+        return 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(144,168,187,0.4) 20%, rgba(32,42,52,0.9) 100%)';
+      case 'Wood':
+        return 'linear-gradient(90deg, rgba(140,84,41,1) 0%, rgba(203,133,68,1) 20%, rgba(92,58,29,1) 50%, rgba(172,112,55,1) 80%, rgba(120,74,36,1) 100%)';
+      case 'Architectural':
+        return 'linear-gradient(135deg, #f1f2f3 0%, #9ea9b2 50%, #4c5969 100%)';
+      case 'Blend':
+        return 'linear-gradient(135deg, #f9d423 0%, #ff4e50 50%, #1f5eff 100%)';
+      default:
+        return 'linear-gradient(135deg, #dfe4ea 0%, #8b98a8 50%, #22313f 100%)';
+    }
+  })();
+
   const section = (title: string, items: string[], icon: string) => (
     <>
       <div className="text-[11px] font-bold px-1 py-[1px] bg-menu-hover text-menu-hover-fg">{title}</div>
@@ -57,7 +78,7 @@ export const MaterialMapBrowser = ({ open, onOpenChange }: MaterialMapBrowserPro
           {showMaps && showReflect && section('Maps · Reflect/Refract', REFLECT_MAPS, '◆')}
         </div>
 
-        {/* Right column: filters */}
+        {/* Right column: filters + preview */}
         <div className="space-y-2" style={{ width: 180 }}>
           <GroupBox title="Browse From:">
             <div className="space-y-[2px]">
@@ -89,6 +110,26 @@ export const MaterialMapBrowser = ({ open, onOpenChange }: MaterialMapBrowserPro
             </div>
             <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" defaultChecked />Root Only</label>
             <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" />By Object</label>
+          </GroupBox>
+
+          <GroupBox title="Preview">
+            <div className="flex justify-center mb-2">
+              <div className="bevel-inset bg-win-face p-1">
+                <div
+                  className="border border-black"
+                  style={{
+                    width: 78,
+                    height: 78,
+                    background: previewBackground,
+                    boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.35)',
+                  }}
+                />
+              </div>
+            </div>
+            <div className="text-center text-[11px] font-bold break-words">{selected}</div>
+            <div className="text-center text-[10px] text-win-text-disabled mt-1">
+              {MATERIALS.includes(selected) ? 'Material' : 'Map'}
+            </div>
           </GroupBox>
         </div>
       </div>
