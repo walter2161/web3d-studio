@@ -71,7 +71,8 @@ async function buildField(spec: FieldSpec, resolution: number, opts: any, cmd: s
   if (cells > 12_000_000 && !core.allowHeavy) throw new W3DError(`resolução ${resolution} gera ${Math.round(cells / 1e6)} milhões de células; reduza "resolution" ou use w3d.config({ allowHeavy: true }).`, cmd);
   if (cells > 3_000_000) core.warn(`w3d.${cmd}: resolução alta (${Math.round(cells / 1e6)} milhões de células) — pode levar alguns segundos.`);
   for (let a = 0; a < 3; a++) max[a] = min[a] + dims[a] * cell;
-  const { result } = await runPolygonize({ spec, min, max, dims });
+  const { result, inWorker } = await runPolygonize({ spec, min, max, dims });
+  core.lastJob = inWorker ? 'worker' : 'main';
   core.check();
   if (!result.indices.length) throw new W3DError('a superfície ficou vazia (formas pequenas demais para a resolução, ou totalmente subtraídas).', cmd);
   const mesh: MeshData = { positions: Array.from(result.positions), indices: Array.from(result.indices) };

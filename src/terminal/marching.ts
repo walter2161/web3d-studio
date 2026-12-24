@@ -1,6 +1,10 @@
 // Signed-distance / metaball fields and marching cubes. Pure and DOM-free so
 // it runs both inside the Web Worker and (as a fallback) on the main thread.
-import { edgeTable, triTable } from 'three/examples/jsm/objects/MarchingCubes.js';
+import { edgeTable as ET, triTable as TT } from 'three/examples/jsm/objects/MarchingCubes.js';
+
+// Flat lookup tables (256 and 256×16 entries) shipped with three.js.
+const edgeTable = ET as unknown as Int32Array;
+const triTable = TT as unknown as Int32Array;
 
 export type FieldShape =
   | { t: 'sphere'; c: number[]; r: number; sub?: boolean; k?: number }

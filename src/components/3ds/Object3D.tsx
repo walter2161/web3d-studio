@@ -20,6 +20,7 @@ import { PrintBedObject } from './print3d/PrintBedObject';
 import { ParticleObject } from './particles/ParticleObject';
 import { EditableSpline } from './editable/EditableSpline';
 import { applyBakedSet, type BakedClipSet } from './timeline/channelTracks';
+import { getProceduralTexture, isProceduralMap } from '@/terminal/textureCache';
 
 
 
@@ -124,6 +125,8 @@ interface MapPayload {
 }
 function useBitmapTexture(payload?: MapPayload | null, sRGB = false): THREE.Texture | null {
   return useMemo(() => {
+    // Walt3D Terminal procedural maps carry a recipe instead of a bitmap URL.
+    if (isProceduralMap(payload)) return getProceduralTexture(payload);
     if (!payload?.url) return null;
     const loader = new THREE.TextureLoader();
     const tex = loader.load(
@@ -143,7 +146,7 @@ function useBitmapTexture(payload?: MapPayload | null, sRGB = false): THREE.Text
     if (sRGB) (tex as any).colorSpace = (THREE as any).SRGBColorSpace ?? tex.colorSpace;
     tex.needsUpdate = true;
     return tex;
-  }, [payload?.url, payload?.repeat?.[0], payload?.repeat?.[1], payload?.offset?.[0], payload?.offset?.[1], payload?.rotation, payload?.mirrorU, payload?.mirrorV, payload?.tileU, payload?.tileV, sRGB]);
+  }, [payload?.url, (payload as any)?.procedural, (payload as any)?.kind, (payload as any)?.strength, payload?.repeat?.[0], payload?.repeat?.[1], payload?.offset?.[0], payload?.offset?.[1], payload?.rotation, payload?.mirrorU, payload?.mirrorV, payload?.tileU, payload?.tileV, sRGB]);
 }
 
 function MaterialWithMaps({
@@ -158,10 +161,12 @@ function MaterialWithMaps({
   const rawBump = useBitmapTexture(effectiveMat?.bumpMap);
   const rawOpacity = useBitmapTexture(effectiveMat?.opacityMap);
   const rawEmissive = useBitmapTexture(effectiveMat?.emissiveMap, true);
+  const rawNormal = useBitmapTexture(effectiveMat?.normalMap);
   const map = showMaps ? rawMap : null;
   const bumpMap = showMaps ? rawBump : null;
   const opacityMap = showMaps ? rawOpacity : null;
   const emissiveMap = showMaps ? rawEmissive : null;
+  const normalMap = showMaps ? rawNormal : null;
   const baseOpacity = effectiveMat?.opacity ?? 1;
   const isWire = renderMode === 'wireframe';
   const transparent = renderMode === 'semi-transparent' || renderMode === 'bbox' || isGhost || baseOpacity < 1 || !!opacityMap || isWire;
@@ -172,28 +177,104 @@ function MaterialWithMaps({
   // use white as the base color so vertex colors aren't tinted, unless the
   // user explicitly overrode the material color.
   const effectiveColor = useVertexColors && !effectiveMat?.color ? '#ffffff' : (effectiveMat?.color ?? color);
+  const common = {
+    attach,
+    color: effectiveColor,
+    vertexColors: useVertexColors,
+    map: map || undefined,
+    bumpMap: bumpMap || undefined,
+    bumpScale: effectiveMat?.bumpScale ?? 0.3,
+    normalMap: normalMap || undefined,
+    alphaMap: opacityMap || undefined,
+    emissiveMap: emissiveMap || undefined,
+    transparent,
+    opacity,
+    depthWrite: renderMode !== 'bbox' && !isWire,
+    colorWrite: !isWire,
+    wireframe: false,
+    metalness: effectiveMat?.metalness ?? 0.15,
+    roughness: effectiveMat?.roughness ?? 0.55,
+    emissive: effectiveMat?.emissive ?? '#000000',
+    emissiveIntensity: effectiveMat?.emissiveIntensity ?? 0,
+    side,
+    flatShading: false,
+  };
+  const ns = effectiveMat?.normalScale ?? 1;
+  // Transmission (glass) and clearcoat (varnish) need the physical material;
+  // everything else keeps the cheaper standard one.
+  const transmission = showMaps ? (effectiveMat?.transmission ?? 0) : 0;
+  const clearcoat = effectiveMat?.clearcoat ?? 0;
+  if (transmission > 0 || clearcoat > 0) {
+    return (
+      <meshPhysicalMaterial
+        key="physical"
+        {...common}
+        normalScale-x={ns}
+        normalScale-y={ns}
+        transmission={isGhost || isWire ? 0 : transmission}
+        ior={effectiveMat?.ior ?? 1.5}
+        thickness={effectiveMat?.thickness ?? 0.5}
+        clearcoat={clearcoat}
+        clearcoatRoughness={effectiveMat?.clearcoatRoughness ?? 0.1}
+      />
+    );
+  }
+  return <meshStandardMaterial key="standard" {...common} normalScale-x={ns} normalScale-y={ns} />;
+}
+
+/**
+ * InstancedBody — renders a scatter object: `geometry.source` is the baked
+ * mesh and `geometry.transforms` holds 7 numbers per copy
+ * (x, y, z, rx, ry, rz, uniform scale).
+ */
+function InstancedBody({ object, renderMode, isSelected }: { object: any; renderMode: string; isSelected: boolean }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const source = object.geometry?.source;
+  const transforms: number[] = object.geometry?.transforms || [];
+  const count = Math.floor(transforms.length / 7);
+  const geometry = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(source?.positions || []), 3));
+    if (source?.uvs) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(source.uvs), 2));
+    if (source?.colors) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(source.colors), 3));
+    if (source?.indices) g.setIndex(Array.from(source.indices as number[]));
+    g.computeVertexNormals();
+    return g;
+  }, [source]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), e = new THREE.Euler();
+    for (let i = 0; i < count; i++) {
+      const k = i * 7;
+      p.set(transforms[k], transforms[k + 1], transforms[k + 2]);
+      q.setFromEuler(e.set(transforms[k + 3], transforms[k + 4], transforms[k + 5]));
+      s.setScalar(transforms[k + 6]);
+      mesh.setMatrixAt(i, m.compose(p, q, s));
+    }
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    mesh.computeBoundingBox();
+  }, [transforms, count, geometry]);
+  const wire = renderMode === 'wireframe';
+  const color = isSelected ? '#ffffff' : (object.material?.color ?? object.color ?? '#cbd5e1');
+  if (!count) return null;
   return (
-    <meshStandardMaterial
-      attach={attach}
-      color={effectiveColor}
-      vertexColors={useVertexColors}
-      map={map || undefined}
-      bumpMap={bumpMap || undefined}
-      bumpScale={effectiveMat?.bumpScale ?? 0.3}
-      alphaMap={opacityMap || undefined}
-      emissiveMap={emissiveMap || undefined}
-      transparent={transparent}
-      opacity={opacity}
-      depthWrite={renderMode !== 'bbox' && !isWire}
-      colorWrite={!isWire}
-      wireframe={false}
-      metalness={effectiveMat?.metalness ?? 0.15}
-      roughness={effectiveMat?.roughness ?? 0.55}
-      emissive={effectiveMat?.emissive ?? '#000000'}
-      emissiveIntensity={effectiveMat?.emissiveIntensity ?? 0}
-      side={side}
-      flatShading={false}
-    />
+    <instancedMesh ref={ref} key={`${count}-${wire ? 'w' : 's'}`} args={[geometry, undefined as any, count]} castShadow={!wire} receiveShadow={!wire} frustumCulled={false}>
+      {wire ? (
+        <meshBasicMaterial color={color} wireframe />
+      ) : (
+        <MaterialWithMaps
+          material={object.material}
+          color={object.material?.color ?? object.color}
+          renderMode={renderMode}
+          isGhost={false}
+          useVertexColors={!!source?.colors?.length}
+        />
+      )}
+    </instancedMesh>
   );
 }
 
@@ -948,7 +1029,10 @@ export const Object3D = ({ object, isSelected, onSelect, renderMode, currentFram
         g.computeVertexNormals();
       }
       if (geom.uvs) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geom.uvs), 2));
+      if (geom.colors && geom.colors.length === pos.length) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geom.colors), 3));
       if (geom.indices) g.setIndex(Array.from(geom.indices));
+      // Normals are derived after the index is set so shared vertices shade smoothly.
+      if (!(geom.normals && geom.normals.length === pos.length)) g.computeVertexNormals();
       return g;
     }
 
@@ -2271,6 +2355,23 @@ export const Object3D = ({ object, isSelected, onSelect, renderMode, currentFram
   }
 
 
+  // Walt3D Terminal scatter — many copies of one mesh in a single InstancedMesh.
+  if ((object as any).type === 'instances') {
+    return (
+      <group
+        ref={meshRef as any}
+        userData={{ objectId: object.id }}
+        position={object.position}
+        rotation={object.rotation}
+        scale={object.scale}
+        onContextMenu={openObjectQuadMenu}
+        onClick={(e) => { e.stopPropagation(); selectFromEvent(e); }}
+      >
+        <InstancedBody object={object} renderMode={renderMode} isSelected={isSelected} />
+      </group>
+    );
+  }
+
   const isGhost = (object as any).__creating === true;
   const objectProps = (object as any).properties || {};
   const castsShadow = !isGhost && objectProps.castShadows !== false;
@@ -2330,7 +2431,7 @@ export const Object3D = ({ object, isSelected, onSelect, renderMode, currentFram
           color={matPayload?.color ?? object.color}
           renderMode={renderMode}
           isGhost={!!isGhost}
-          useVertexColors={(object as any).type === 'foliage'}
+          useVertexColors={(object as any).type === 'foliage' || !!(object as any).geometry?.colors?.length}
         />
       )}
 

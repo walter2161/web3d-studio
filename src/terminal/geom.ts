@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { buildExtendedPrimitive, buildShape, EXT_PRIM_DEFAULTS, SHAPE_DEFAULTS } from '@/components/3ds/utils/extendedGeometry';
 import type { MeshData, SceneObject } from './types';
-import { r5 } from './validate';
+import { r5, r9 } from './validate';
 
 const EXT = new Set(Object.keys(EXT_PRIM_DEFAULTS));
 const SHAPES = new Set(Object.keys(SHAPE_DEFAULTS));
@@ -139,7 +139,7 @@ export function decompose(m: THREE.Matrix4): { position: [number, number, number
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   m.decompose(p, q, s);
   const e = new THREE.Euler().setFromQuaternion(q, 'XYZ');
-  return { position: [r5(p.x), r5(p.y), r5(p.z)], rotation: [r5(e.x), r5(e.y), r5(e.z)], scale: [r5(s.x), r5(s.y), r5(s.z)] };
+  return { position: [r5(p.x), r5(p.y), r5(p.z)], rotation: [r9(e.x), r9(e.y), r9(e.z)], scale: [r5(s.x), r5(s.y), r5(s.z)] };
 }
 
 /** World-space bounding box of an object (null when it has no mesh). */

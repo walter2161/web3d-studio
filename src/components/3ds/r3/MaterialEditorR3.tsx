@@ -186,6 +186,12 @@ export interface R3Material {
   };
   /** Compound material data (Multi/Sub-Object, Blend, Double Sided, ...). */
   compound?: R3CompoundData;
+  /**
+   * Physical extras carried through from materials made in the Walt3D
+   * Terminal (transmission, clearcoat, procedural texture recipes), so they
+   * survive "Get from Sel" → edit → "Apply to Selection".
+   */
+  pbrExtra?: Record<string, any>;
 }
 
 const DEFAULT_SUB_COLORS = ['#e53935', '#43a047', '#1e88e5', '#fdd835', '#8e24aa', '#00897b', '#f4511e', '#5e35b1', '#3949ab', '#00acc1'];
@@ -305,6 +311,51 @@ if (typeof window !== 'undefined') {
   (window as any).__r3BitmapUrls = { ...loadBitmapStore(), ...existing };
 }
 
+/**
+ * Convert a scene material payload (as stored on objects, including the ones
+ * created by the Walt3D Terminal) into Material Editor slot fields.
+ */
+export function payloadToSlot(payload: any, fallbackColor: string, fallbackName: string): Partial<R3Material> {
+  if (!payload || typeof payload !== 'object') return { diffuse: fallbackColor };
+  const pbrExtra: Record<string, any> = {};
+  for (const k of ['transmission', 'ior', 'thickness', 'clearcoat', 'clearcoatRoughness', 'normalMap', 'normalScale', 'vertexColors', 'w3d']) {
+    if (payload[k] !== undefined) pbrExtra[k] = payload[k];
+  }
+  if (payload.map?.procedural) pbrExtra.map = payload.map;
+  const ei = Number(payload.emissiveIntensity ?? 0);
+  return {
+    name: typeof payload.name === 'string' && payload.name ? payload.name : fallbackName,
+    diffuse: payload.color || fallbackColor,
+    metalness: Number(payload.metalness ?? 0.15),
+    roughness: Number(payload.roughness ?? 0.55),
+    opacity: Math.round(Math.max(0, Math.min(1, Number(payload.opacity ?? 1))) * 100),
+    selfIllumination: ei > 0 ? 100 : 0,
+    emissiveIntensity: ei > 0 ? ei : 1,
+    twoSided: !!payload.twoSided,
+    pbrExtra: Object.keys(pbrExtra).length ? pbrExtra : undefined,
+  };
+}
+
+/** Event the open Material Editor listens to in order to reload its slots. */
+export const MATERIAL_SLOTS_EVENT = 'walt3d:material-slots-changed';
+
+/**
+ * Put a scene material into a sample slot (used by the Walt3D Terminal).
+ * Without a slot number the first untouched "Default" slot is used.
+ * Returns the 1-based slot number.
+ */
+export function importMaterialToSlot(payload: any, slot?: number): number {
+  const slots = loadSlots();
+  let i = slot !== undefined ? slot - 1 : slots.findIndex((m) => / - Default$/.test(m.name));
+  if (i < 0 || i >= slots.length) i = 0;
+  const base: R3Material = { ...DEFAULT_MATERIAL, maps: JSON.parse(JSON.stringify(DEFAULT_MATERIAL.maps)) };
+  const fields = payloadToSlot(payload, base.diffuse, `${String(i + 1).padStart(2, '0')} - Terminal`);
+  slots[i] = { ...base, ...fields, ambient: fields.diffuse ?? base.ambient };
+  saveSlots(slots);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(MATERIAL_SLOTS_EVENT));
+  return i + 1;
+}
+
 function loadSlots(): R3Material[] {
   try {
     const raw = localStorage.getItem(STORAGE);
@@ -416,6 +467,12 @@ export const MaterialEditorR3 = ({ open, onOpenChange, selectedObject, onMateria
   const [typePopupOpen, setTypePopupOpen] = useState(false);
 
   useEffect(() => { if (open) setSlots(loadSlots()); }, [open]);
+  // Slots written from outside (Walt3D Terminal) while the editor is open.
+  useEffect(() => {
+    const reload = () => setSlots(loadSlots());
+    window.addEventListener(MATERIAL_SLOTS_EVENT, reload);
+    return () => window.removeEventListener(MATERIAL_SLOTS_EVENT, reload);
+  }, []);
   useEffect(() => { saveSlots(slots); }, [slots]);
 
   // Live-link (Max behavior): once a material has been assigned to the
@@ -475,14 +532,17 @@ export const MaterialEditorR3 = ({ open, onOpenChange, selectedObject, onMateria
   }) : null;
 
   const matToThree = (m: R3Material): any => {
+    const extra = m.pbrExtra || {};
     const base = {
+      ...extra,
       color: m.diffuse,
       metalness: m.metalness,
       roughness: m.roughness,
       opacity: m.opacity / 100,
       emissive: m.diffuse,
       emissiveIntensity: m.selfIllumination > 0 ? (m.selfIllumination / 100) * (m.emissiveIntensity || 1) : 0,
-      map: mapPayload(m.maps.diffuse),
+      // A bitmap chosen in the editor wins over a procedural texture from the terminal.
+      map: mapPayload(m.maps.diffuse) ?? extra.map ?? null,
       bumpMap: mapPayload(m.maps.bump),
       bumpScale: (m.maps.bump?.amount ?? 30) / 100,
       opacityMap: mapPayload(m.maps.opacity),
@@ -558,7 +618,7 @@ export const MaterialEditorR3 = ({ open, onOpenChange, selectedObject, onMateria
 
   const getFromScene = () => {
     if (!selectedObject) return;
-    update({ diffuse: selectedObject.color || mat.diffuse });
+    update(payloadToSlot(selectedObject.material, selectedObject.color || mat.diffuse, mat.name));
   };
 
   const resetSlot = () => {

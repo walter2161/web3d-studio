@@ -2,6 +2,10 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { buildBiped } from './rig/biped';
 import { getBipedParams } from './rig/bipedStore';
 import { MenuBar } from './MenuBar';
+import { TerminalWindow, useTerminalDock } from '@/terminal/TerminalWindow';
+import { TerminalEnvBridge, envBridge, afterPaint } from '@/terminal/TerminalBridge';
+import { setHost } from '@/terminal/host';
+import { installGlobal } from '@/terminal/index';
 import { ViewportGrid, ViewportLayout } from './ViewportGrid';
 import { SidePanel } from './SidePanel';
 import { AnimationTimeline, Keyframe, AnimationTrack } from './AnimationTimeline';
@@ -319,8 +323,10 @@ export const Studio3D = () => {
   });
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [customizeUIOpen, setCustomizeUIOpen] = useState(false);
-  const [maxScriptOpen, setMaxScriptOpen] = useState(false);
-  const [maxScriptLog, setMaxScriptLog] = useState<string[]>(['-- Walt3D MAXScript Listener --']);
+  // Walt3D Terminal (replaces the old MAXScript Listener).
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [terminalDock, setTerminalDock] = useTerminalDock();
+  const [terminalPending, setTerminalPending] = useState<{ code: string; source: string } | null>(null);
   const [confirmState, setConfirmState] = useState<{ open: boolean; message: string; onOk: () => void; title?: string }>({ open: false, message: '', onOk: () => {} });
   const [recoveryState, setRecoveryState] = useState<{ open: boolean; payload: any | null; savedAt?: number }>({ open: false, payload: null });
   const [rehydrateTick, setRehydrateTick] = useState(0);
@@ -360,6 +366,9 @@ export const Studio3D = () => {
   type RigPoseTRS = { pos: [number, number, number]; rot: [number, number, number]; scale: [number, number, number] };
   type RigPoseEntry = { objectId: string; nodeUuid: string; prev: RigPoseTRS; next: RigPoseTRS };
   const undoOrderRef = useRef<Array<'objects' | 'rig'>>([]);
+  // Animation tracks captured with each Walt3D Terminal undo step (keyed by the
+  // scene snapshot array stored on the undo/redo stacks).
+  const terminalTracksRef = useRef(new WeakMap<object, AnimationTrack[]>());
   const redoOrderRef = useRef<Array<'objects' | 'rig'>>([]);
   const rigUndoRef = useRef<RigPoseEntry[]>([]);
   const rigRedoRef = useRef<RigPoseEntry[]>([]);
@@ -2116,7 +2125,16 @@ export const Studio3D = () => {
     }
     if (undoStack.length > 0) {
       const previousState = undoStack[undoStack.length - 1];
-      setRedoStack(prev => [...prev, [...objects]]);
+      const redoSnapshot = [...objects];
+      // Steps recorded by the Walt3D Terminal also carry the animation tracks,
+      // so one Undo reverts everything a script did (objects and keyframes).
+      const undoTracks = terminalTracksRef.current.get(previousState);
+      if (undoTracks) {
+        terminalTracksRef.current.set(redoSnapshot, animationTracks);
+        isRestoringTimelineRef.current = true;
+        setAnimationTracks(undoTracks);
+      }
+      setRedoStack(prev => [...prev, redoSnapshot]);
       setUndoStack(prev => prev.slice(0, -1));
       undoOrderRef.current.pop();
       redoOrderRef.current.push('objects');
@@ -2149,7 +2167,14 @@ export const Studio3D = () => {
     }
     if (redoStack.length > 0) {
       const nextState = redoStack[redoStack.length - 1];
-      setUndoStack(prev => [...prev.slice(-9), [...objects]]);
+      const undoSnapshot = [...objects];
+      const redoTracks = terminalTracksRef.current.get(nextState);
+      if (redoTracks) {
+        terminalTracksRef.current.set(undoSnapshot, animationTracks);
+        isRestoringTimelineRef.current = true;
+        setAnimationTracks(redoTracks);
+      }
+      setUndoStack(prev => [...prev.slice(-9), undoSnapshot]);
       setRedoStack(prev => prev.slice(0, -1));
       redoOrderRef.current.pop();
       undoOrderRef.current.push('objects');
@@ -2157,6 +2182,65 @@ export const Studio3D = () => {
       toast.success('Redo');
     }
   }, [redoStack, objects, animationTracks, bakedClipSets, clipSegmentsByObject]);
+
+  // ---- Walt3D Terminal host --------------------------------------------
+  // The terminal drives this very scene state (objects, tracks, selection,
+  // undo stack), so everything a script creates is a regular scene object.
+  const terminalLiveRef = useRef({ undo, redo, selectedObject, selectedObjectIds, currentFrame, activeViewport });
+  terminalLiveRef.current = { undo, redo, selectedObject, selectedObjectIds, currentFrame, activeViewport };
+  useEffect(() => {
+    installGlobal();
+    setHost({
+      live: true,
+      getObjects: () => objectsRef.current as any,
+      setObjects: (next) => { objectsRef.current = next as any; setObjects(next as any); },
+      getTracks: () => animationTracksRef.current as any,
+      setTracks: (next) => { animationTracksRef.current = next as any; setAnimationTracks(next as any); },
+      getSelection: () => {
+        const l = terminalLiveRef.current;
+        return l.selectedObjectIds.length ? l.selectedObjectIds : (l.selectedObject ? [l.selectedObject] : []);
+      },
+      setSelection: (ids) => {
+        setSelectedObjectIds(ids.length > 1 ? ids : []);
+        setSelectedObject(ids.length ? ids[ids.length - 1] : null);
+      },
+      pushUndo: (snapshot, tracks) => {
+        terminalTracksRef.current.set(snapshot, tracks as any);
+        setUndoStack((prev) => [...prev.slice(-9), snapshot as any]);
+        undoOrderRef.current.push('objects');
+        setRedoStack([]);
+        redoOrderRef.current = [];
+        rigRedoRef.current = [];
+      },
+      undo: () => terminalLiveRef.current.undo(),
+      redo: () => terminalLiveRef.current.redo(),
+      getFrame: () => terminalLiveRef.current.currentFrame,
+      setFrame: (f) => setCurrentFrame(Math.max(0, Math.min(totalFrames, f))),
+      getEnv: () => envBridge.get(),
+      setEnv: (patch) => envBridge.set(patch),
+      setActiveViewport: (v) => setActiveViewport(v as any),
+      getActiveViewport: () => terminalLiveRef.current.activeViewport,
+      setViewportCamera: (view, camId) => setViewportCameras((prev) => ({ ...prev, [view]: camId })),
+      afterRender: afterPaint,
+    });
+    return () => setHost(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A script can arrive in the URL (#w3d=<base64 or URI-encoded code>). It is
+  // only loaded into the terminal for review — never executed automatically.
+  useEffect(() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get('w3d')
+        ?? (window.location.hash.startsWith('#w3d=') ? window.location.hash.slice(5) : null);
+      if (!raw) return;
+      let code = '';
+      try { code = decodeURIComponent(escape(atob(raw.replace(/-/g, '+').replace(/_/g, '/')))); } catch { code = decodeURIComponent(raw); }
+      if (!code.trim()) return;
+      setTerminalPending({ code, source: 'um link (URL)' });
+      setTerminalOpen(true);
+    } catch { /* malformed link: ignore */ }
+  }, []);
 
   // File operations
   const saveProject = useCallback((filename: string) => {
@@ -3119,7 +3203,6 @@ export const Studio3D = () => {
       case 'Track View':
       case 'Track View - Dope Sheet':
       case 'Track View - Curve Editor':
-      case 'Curve Editor':
         setTimelineVisible(true);
         setTimeout(() => window.dispatchEvent(new CustomEvent('r3-timeline-set-view', { detail: { view: 'trackview' } })), 0);
         break;
@@ -3160,17 +3243,19 @@ export const Studio3D = () => {
         break;
 
       // MAXScript.
+      case 'Walt3D Terminal':
       case 'New Script':
       case 'Open Script...':
       case 'Run Script...':
       case 'MAXScript Listener':
-        setMaxScriptOpen(true);
+        setTerminalOpen(true);
         break;
 
       // Help — in-app documentation pages (auto-translated).
       case 'User Reference':
         setHelpTopic('user-reference');
         break;
+      case 'Terminal Reference':
       case 'MAXScript Reference':
         setHelpTopic('maxscript-reference');
         break;
@@ -3229,6 +3314,7 @@ export const Studio3D = () => {
       onGhostChange={setGhost}
     >
     <div className="h-screen bg-win-face text-win-text overflow-hidden flex flex-col select-none">
+      <TerminalEnvBridge />
 
       <KeyboardShortcuts
         onTransformMode={setTransformMode}
@@ -3526,6 +3612,18 @@ export const Studio3D = () => {
       })()}
 
 
+      {/* Walt3D Terminal — docked at the bottom, above the status bar. */}
+      {terminalDock === 'bottom' && (
+        <TerminalWindow
+          mode="docked"
+          open={terminalOpen}
+          onClose={() => setTerminalOpen(false)}
+          onDockChange={setTerminalDock}
+          pendingScript={terminalPending}
+          onPendingHandled={() => setTerminalPending(null)}
+        />
+      )}
+
       {/* Status bar */}
       <StatusBar
         currentFrame={currentFrame}
@@ -3678,38 +3776,17 @@ export const Studio3D = () => {
           registered below. */}
       <CustomizeUIDialog open={customizeUIOpen} onClose={() => setCustomizeUIOpen(false)} />
 
-      {/* MAXScript Listener — minimal REPL. Evaluates JS in the app scope so
-          scripts can drive the exposed window.* bridges (dispatch events,
-          create objects). No sandboxing, mirrors 3ds Max Listener spirit. */}
-      <R3Dialog open={maxScriptOpen} onClose={() => setMaxScriptOpen(false)} title="MAXScript Listener" width={520}>
-        <div className="p-2 text-[11px] font-mono">
-          <div className="h-40 overflow-auto bg-black text-green-300 p-2 whitespace-pre-wrap">
-            {maxScriptLog.join('\n')}
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const input = (e.currentTarget.elements.namedItem('cmd') as HTMLInputElement);
-              const cmd = input.value.trim();
-              if (!cmd) return;
-              let out = '';
-              try {
-                // eslint-disable-next-line no-new-func
-                const r = new Function('return (' + cmd + ')')();
-                out = String(r === undefined ? 'ok' : r);
-              } catch (err: any) {
-                out = 'error: ' + (err?.message || String(err));
-              }
-              setMaxScriptLog((l) => [...l, '> ' + cmd, out]);
-              input.value = '';
-            }}
-            className="mt-1 flex gap-1"
-          >
-            <span className="text-win-text">&gt;</span>
-            <input name="cmd" autoFocus className="flex-1 bg-white text-black px-1 outline-none border border-win-shadow" placeholder="e.g. window.dispatchEvent(new CustomEvent('r3-spawn-biped',{detail:{origin:[0,0,0]}}))" />
-          </form>
-        </div>
-      </R3Dialog>
+      {/* Walt3D Terminal — floating mode (docked mode renders above the status bar). */}
+      {terminalDock === 'float' && (
+        <TerminalWindow
+          mode="floating"
+          open={terminalOpen}
+          onClose={() => setTerminalOpen(false)}
+          onDockChange={setTerminalDock}
+          pendingScript={terminalPending}
+          onPendingHandled={() => setTerminalPending(null)}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmState.open}

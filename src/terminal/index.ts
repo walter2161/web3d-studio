@@ -11,7 +11,8 @@ import { command, allImpls } from './registry';
 import { makeMaterial, MATERIAL_KEYS } from './materials';
 import { TEXTURE_TYPES } from './textures';
 import { isRunning, runScript, stop } from './runner';
-import { W3DError } from './validate';
+import { W3DError, num } from './validate';
+import { isHandle } from './handle';
 import type { RunResult } from './types';
 
 command({
@@ -21,6 +22,20 @@ command({
   example: 'const vidro = w3d.material({ name: "Vidro", color: "#cfe8ff", roughness: 0.05, transmission: 1, ior: 1.5 })\nconst madeira = w3d.material({ texture: { type: "wood", repeat: 2 }, roughness: 0.7 })\nw3d.sphere().material(vidro)\nw3d.box({ pos: [2, 0, 0], material: madeira })',
   returns: 'material (passe em { material } ou em .material())',
 }, (spec: any) => makeMaterial(spec ?? {}, 'material'));
+
+command({
+  name: 'materialToEditor', group: 'Materiais', signature: 'await w3d.materialToEditor(material | objeto, slot?) → número do slot',
+  description: 'Coloca o material em um slot do Material Editor (o primeiro livre, ou o slot 1–24 informado), para editar pela interface. O caminho inverso é o botão "Get from Sel" do editor, que lê o material do objeto selecionado mantendo transmissão, clearcoat e textura procedural.',
+  example: 'const ouro = w3d.material({ name: "Ouro", color: "gold", metalness: 1, roughness: 0.25 })\nawait w3d.materialToEditor(ouro)', returns: 'número do slot (1–24)',
+}, async (ref: any, slot?: any) => {
+  let payload = ref;
+  if (isHandle(ref)) payload = ref.obj.material ?? { color: ref.obj.color };
+  payload = makeMaterial(payload, 'materialToEditor');
+  if (slot !== undefined) num(slot, 'slot', 'materialToEditor', { int: true, min: 1, max: 24 });
+  if (typeof localStorage === 'undefined') throw new W3DError('o Material Editor não está disponível fora da interface.', 'materialToEditor');
+  const { importMaterialToSlot } = await import('@/components/3ds/r3/MaterialEditorR3');
+  return importMaterialToSlot(payload, slot);
+});
 
 command({ name: 'textures', group: 'Materiais', signature: 'w3d.textures() → nomes', description: 'Lista as texturas procedurais disponíveis.', example: 'w3d.textures()', returns: 'lista de nomes' },
   () => [...TEXTURE_TYPES]);

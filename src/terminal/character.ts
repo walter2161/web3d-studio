@@ -312,7 +312,7 @@ command({
   const scale = vec3(opts.scale, 'scale', 'character', [1, 1, 1], true);
   if (scale[0] !== scale[1] || scale[1] !== scale[2]) throw new W3DError('personagens só aceitam escala uniforme (um número).', 'character');
   const col = color(opts.color, 'color', 'character', kind === 'robot' ? '#9aa7b4' : kind === 'creature' ? '#7a9a5b' : '#d2a07c');
-  const material = opts.material !== undefined ? makeMaterial(opts.material, 'character') : makeMaterial(kind === 'robot' ? { name: 'RobotMetal', color: col, metalness: 0.85, roughness: 0.35 } : { name: kind === 'creature' ? 'CreatureSkin' : 'Skin', color: col, roughness: 0.75 }, 'character');
+  const material = opts.material !== undefined ? makeMaterial(opts.material, 'character') : makeMaterial(kind === 'robot' ? { name: 'RobotMetal', color: col, metalness: 0.45, roughness: 0.4 } : { name: kind === 'creature' ? 'CreatureSkin' : 'Skin', color: col, roughness: 0.75 }, 'character');
   const { parts, rootY } = kind === 'creature' ? creatureParts(H, p) : humanoidParts(H, p, kind === 'robot');
   const prefix = core.uniqueName(kind === 'robot' ? 'Robot' : kind === 'creature' ? 'Creature' : 'Character', opts.name !== undefined ? str(opts.name, 'name', 'character') : undefined);
   const ids = new Map<string, string>();
@@ -337,7 +337,7 @@ command({
   return new CharacterHandle(rootId);
 });
 
-command({ name: 'rig', group: G, signature: 'w3d.rig(objeto | nome) → Character', description: 'Recupera o controle de personagem (pose, animate) a partir de qualquer parte de um personagem já existente na cena.', example: 'w3d.rig("Character001").pose("head", [0, 30, 0])', returns: 'Character' },
+command({ name: 'rig', group: G, signature: 'w3d.rig(objeto | nome) → Character', description: 'Recupera o controle de personagem (pose, animate) a partir de qualquer parte de um personagem já existente na cena.', example: 'w3d.character({ name: "Heroi" })\nw3d.rig("Heroi").pose("head", [0, 30, 0])', returns: 'Character' },
   (ref: any) => {
     const o = core.get(resolveId(ref, 'rig'))!;
     const j = jointOf(o);
@@ -370,7 +370,7 @@ const C = 'Personagem (métodos)';
 method({ name: '.joints', group: C, signature: 'personagem.joints() → nomes', description: 'Lista as juntas.', example: 'w3d.character().joints()' });
 method({ name: '.joint', group: C, signature: 'personagem.joint(nome) → Handle', description: 'Handle da parte ligada à junta.', example: 'w3d.character().joint("head").material("red")' });
 method({ name: '.pose', group: C, signature: 'personagem.pose(junta, [rx, ry, rz]) | .pose({ junta: [...] }) → Character', description: 'Rotação local da junta em graus. Humanoid/robot olham para +Z: X negativo leva braço/perna para a frente; Z levanta o braço para o lado (+ no esquerdo, − no direito).', example: 'w3d.character().pose({ "upperArm.L": [0, 0, 80], "upperArm.R": [0, 0, -80] })' });
-method({ name: '.resetPose', group: C, signature: 'personagem.resetPose() → Character', description: 'Volta à pose de descanso.', example: 'w3d.rig("Character001").resetPose()' });
+method({ name: '.resetPose', group: C, signature: 'personagem.resetPose() → Character', description: 'Volta à pose de descanso.', example: 'w3d.character().pose("head", [0, 40, 0]).resetPose()' });
 method({ name: '.animate', group: C, signature: 'personagem.animate("idle" | "walk" | "wave", { start = 0, end = 100, period, step = 2, travel = 0 }) → Character', description: 'Gera as chaves de um ciclo pronto na timeline (substitui as chaves do personagem). period = frames por ciclo; travel = distância percorrida por ciclo.', example: 'w3d.character({ type: "robot" }).animate("walk", { end: 96, travel: 1.4 })' });
 
 // ---------------------------------------------------------------------------
@@ -425,7 +425,7 @@ export class BipedHandle extends Handle {
     const joints = (o.geometry?.joints || []) as Array<{ pos: Vec3; rot: Vec3 }>;
     num(jointIndex, 'índice da junta', 'pose', { int: true, min: 0, max: joints.length - 1 });
     const d = toRad(vec3(delta, 'rotação', 'pose'));
-    const next = joints.map((j, i) => (i === jointIndex ? { ...j, rot: [r5(j.rot[0] + d[0]), r5(j.rot[1] + d[1]), r5(j.rot[2] + d[2])] as Vec3 } : j));
+    const next = joints.map((j, i) => (i === jointIndex ? { ...j, rot: [j.rot[0] + d[0], j.rot[1] + d[1], j.rot[2] + d[2]] as Vec3 } : j));
     const updated = core.update(o.id, { geometry: { ...o.geometry, joints: next } });
     const skin = core.objects.find((s) => s.geometry?.w3dSkinOf === o.id);
     if (skin) buildChainSkin(updated, skin.geometry.w3dSkin?.thickness ?? 1, skin.geometry.w3dSkin?.height ?? 1.8, skin.material);

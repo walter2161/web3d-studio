@@ -24,7 +24,7 @@ export function resolveMany(refs: any, cmd: string): string[] {
   return list.map((r) => resolveId(r, cmd));
 }
 
-command({ name: 'get', group: G, signature: 'w3d.get(nome | id) → Handle', description: 'Pega um objeto da cena pelo nome (ou id). Erro se não existir.', example: 'w3d.get("Box001").move(0, 1, 0)', returns: 'Handle' },
+command({ name: 'get', group: G, signature: 'w3d.get(nome | id) → Handle', description: 'Pega um objeto da cena pelo nome (ou id). Erro se não existir.', example: 'w3d.box({ name: "Mesa" })\nw3d.get("Mesa").move(0, 1, 0)', returns: 'Handle' },
   (ref: any) => new Handle(resolveId(ref, 'get')));
 
 command({
@@ -55,7 +55,7 @@ command({ name: 'list', group: G, signature: 'w3d.list() → [{ name, type, pare
     return all.map((o) => ({ name: o.name || o.id, type: typeLabel(o), parent: (o.parentId && byId.get(o.parentId)?.name) || (o.groupId && byId.get(o.groupId)?.name) || null, visible: o.visible !== false }));
   });
 
-command({ name: 'select', group: G, signature: 'w3d.select(objeto | [objetos] | null) → Handle[]', description: 'Define a seleção da interface. Sem argumentos devolve a seleção atual; null limpa.', example: 'w3d.select(w3d.find("Box*"))', returns: 'Handle[]' },
+command({ name: 'select', group: G, signature: 'w3d.select(objeto | [objetos] | null) → Handle[]', description: 'Define a seleção da interface. Sem argumentos devolve a seleção atual; null limpa.', example: 'w3d.box()\nw3d.select(w3d.find("Box*"))', returns: 'Handle[]' },
   (...args: any[]) => {
     if (!args.length) return (core.inTransaction ? core.selection : getHost().getSelection()).filter((id) => core.get(id) || getHost().getObjects().some((o) => o.id === id)).map((id) => new Handle(id));
     const ids = args[0] === null || (Array.isArray(args[0]) && !args[0].length) ? [] : resolveMany(args.length > 1 ? args : args[0], 'select');
@@ -80,7 +80,7 @@ command({
   return new Handle(gid);
 });
 
-command({ name: 'ungroup', group: G, signature: 'w3d.ungroup(grupo) → Handle[]', description: 'Desfaz um grupo e devolve os membros.', example: 'w3d.ungroup(w3d.get("Group001"))', returns: 'Handle[]' },
+command({ name: 'ungroup', group: G, signature: 'w3d.ungroup(grupo) → Handle[]', description: 'Desfaz um grupo e devolve os membros.', example: 'const g = w3d.group([w3d.box(), w3d.sphere({ pos: [2, 0, 0] })])\nw3d.ungroup(g)', returns: 'Handle[]' },
   (ref: any) => {
     const gid = resolveId(ref, 'ungroup', 'grupo');
     if (!core.get(gid)?.isGroup) throw new W3DError('o objeto passado não é um grupo.', 'ungroup');
@@ -89,7 +89,7 @@ command({ name: 'ungroup', group: G, signature: 'w3d.ungroup(grupo) → Handle[]
     return members.map((id) => new Handle(id));
   });
 
-command({ name: 'delete', group: G, signature: 'w3d.delete(objeto | [objetos])', description: 'Apaga objetos (com filhos e membros de grupo).', example: 'w3d.delete(w3d.find("Temp*"))' },
+command({ name: 'delete', group: G, signature: 'w3d.delete(objeto | [objetos])', description: 'Apaga objetos (com filhos e membros de grupo).', example: 'w3d.box({ name: "Temp" })\nw3d.delete(w3d.find("Temp*"))' },
   (refs: any) => {
     if (Array.isArray(refs) && !refs.length) return;
     for (const id of resolveMany(refs, 'delete')) if (core.get(id)) new Handle(id).delete();
@@ -125,7 +125,7 @@ command({
   const d = defaults[kind];
   const lightData: any = {
     intensity: num(opts.intensity, 'intensity', 'light', { def: d.intensity, min: 0, max: 1000 }),
-    distance: num(opts.distance, 'distance', 'light', { def: kind === 'spot' ? 20 : kind === 'direct' ? 30 : 0, min: 0 }),
+    distance: num(opts.distance, 'distance', 'light', { def: kind === 'spot' || kind === 'direct' ? 20 : 0, min: 0 }),
     decay: 2,
     castShadow: bool(opts.castShadow, 'castShadow', 'light', kind !== 'hemi' && kind !== 'ambient'),
   };
@@ -274,7 +274,7 @@ command({ name: 'load', group: G, signature: 'w3d.load(cena | textoJSON) → Han
     return handles(objs);
   });
 
-command({ name: 'exportJSON', group: G, signature: 'w3d.exportJSON(objetos?, { filename }?) → texto JSON', description: 'JSON dos objetos passados (ou da cena toda). Com filename também baixa o arquivo.', example: 'w3d.exportJSON(w3d.find("Box*"))', returns: 'string JSON' },
+command({ name: 'exportJSON', group: G, signature: 'w3d.exportJSON(objetos?, { filename }?) → texto JSON', description: 'JSON dos objetos passados (ou da cena toda). Com filename também baixa o arquivo.', example: 'w3d.box({ name: "Caixa" })\nw3d.exportJSON(w3d.find("Caixa*"))', returns: 'string JSON' },
   (refs?: any, opts: any = {}) => {
     if (refs && !Array.isArray(refs) && !isHandle(refs) && typeof refs === 'object') { opts = refs; refs = undefined; }
     checkKeys(opts, ['filename'], 'exportJSON');
@@ -340,7 +340,7 @@ export function buildExportScene(objs: SceneObject[]): THREE.Scene {
 command({
   name: 'exportGLB', group: G, signature: 'await w3d.exportGLB({ filename, objects }?) → ArrayBuffer',
   description: 'Exporta a cena (ou os objetos passados) como GLB binário: malhas, materiais, instâncias e luzes. Com filename também baixa o arquivo.',
-  example: 'const glb = await w3d.exportGLB({ filename: "cena" })\nglb.byteLength', returns: 'ArrayBuffer com o arquivo .glb',
+  example: 'w3d.box()\nconst glb = await w3d.exportGLB() // com { filename: "cena" } baixa o arquivo\nreturn glb.byteLength', returns: 'ArrayBuffer com o arquivo .glb',
 }, async (opts: any = {}) => {
   checkKeys(opts, ['filename', 'objects'], 'exportGLB');
   await core.rendered();
@@ -404,14 +404,16 @@ command({
   };
 });
 
+const hasObjectAncestor = (o: any): boolean => { for (let p = o.parent; p; p = p.parent) if (p.userData?.objectId) return true; return false; };
 const lin2srgb = (c: number) => { const v = c / 255; return (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255; };
 
 command({
-  name: 'snapshot', group: 'Inspeção', signature: 'await w3d.snapshot({ view = "perspective", width = 960, height = 540 }) → { dataUrl, width, height, view }',
-  description: 'Renderiza a viewport pedida ("perspective", "top", "front", "left" ou "active") em PNG, para conferir o resultado. dataUrl é um "data:image/png;base64,...".',
+  name: 'snapshot', group: 'Inspeção', signature: 'await w3d.snapshot({ view = "perspective", width = 960, height = 540, helpers = false }) → { dataUrl, width, height, view }',
+  description: 'Renderiza a viewport pedida ("perspective", "top", "front", "left" ou "active") em PNG, para conferir o resultado (sem grade nem ícones, a menos que helpers: true). dataUrl é um "data:image/png;base64,...".',
   example: 'const foto = await w3d.snapshot({ view: "perspective", width: 800, height: 600 })\nfoto', returns: '{ dataUrl, width, height, view }',
 }, async (opts: any = {}) => {
-  checkKeys(opts, ['view', 'width', 'height'], 'snapshot');
+  checkKeys(opts, ['view', 'width', 'height', 'helpers'], 'snapshot');
+  const helpers = bool(opts.helpers, 'helpers', 'snapshot', false);
   let view: string = oneOf(opts.view, 'view', 'snapshot', [...VIEWS, 'active'] as const, 'perspective');
   const width = num(opts.width, 'width', 'snapshot', { def: 960, int: true, min: 16, max: 4096 });
   const height = num(opts.height, 'height', 'snapshot', { def: 540, int: true, min: 16, max: 4096 });
@@ -456,6 +458,16 @@ command({
   const rt = new THREE.WebGLRenderTarget(width, height, { samples: 4 });
   const prev = gl.getRenderTarget();
   const buf = new Uint8Array(width * height * 4);
+  // Grid, gizmos, light/camera icons and selection outlines are hidden unless asked for.
+  const hidden: THREE.Object3D[] = [];
+  if (!helpers) {
+    h.scene.traverse((o: any) => {
+      if (!o.visible) return;
+      const isHelper = o.userData?.__helper || o.userData?.__selectionWire || o.isGridHelper || o.isAxesHelper || o.isTransformControls || o.isTransformControlsGizmo
+        || o.type === 'GridHelper' || o.type === 'TransformControlsGizmo' || o.type === 'TransformControlsPlane' || (o.isLine && !o.userData?.objectId && !hasObjectAncestor(o));
+      if (isHelper) { o.visible = false; hidden.push(o); }
+    });
+  }
   try {
     gl.setRenderTarget(rt);
     gl.clear();
@@ -464,6 +476,7 @@ command({
   } finally {
     gl.setRenderTarget(prev);
     rt.dispose();
+    for (const o of hidden) o.visible = true;
   }
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
@@ -512,8 +525,8 @@ command({ name: 'sleep', group: 'Utilidades', signature: 'await w3d.sleep(ms)', 
   async (ms: any) => { num(ms, 'ms', 'sleep', { min: 0, max: 60000 }); if (core.inTransaction) core.flush(); await new Promise((r) => setTimeout(r, ms)); core.check(); });
 command({ name: 'frame', group: 'Utilidades', signature: 'w3d.frame(n?) → número', description: 'Lê o frame atual da timeline, ou vai para o frame n.', example: 'w3d.frame(25)', returns: 'frame atual' },
   (n?: any) => { const h = getHost(); if (n !== undefined) h.setFrame(num(n, 'frame', 'frame', { int: true, min: 0, max: 100000 })); return n ?? h.getFrame(); });
-command({ name: 'config', group: 'Utilidades', signature: 'w3d.config({ allowHeavy })', description: 'allowHeavy: true libera operações acima do limite de segurança (cenas muito pesadas podem travar o navegador).', example: 'w3d.config({ allowHeavy: true })', returns: 'configuração atual' },
-  (opts: any = {}) => { checkKeys(opts, ['allowHeavy'], 'config'); if (opts.allowHeavy !== undefined) core.allowHeavy = bool(opts.allowHeavy, 'allowHeavy', 'config', false); return { allowHeavy: core.allowHeavy }; });
+command({ name: 'config', group: 'Utilidades', signature: 'w3d.config({ allowHeavy }) → { allowHeavy, lastHeavyJob }', description: 'allowHeavy: true libera operações acima do limite de segurança (cenas muito pesadas podem travar o navegador). lastHeavyJob informa se a última malha orgânica foi calculada em Web Worker ("worker") ou na thread principal ("main").', example: 'w3d.config({ allowHeavy: true })', returns: 'configuração atual' },
+  (opts: any = {}) => { checkKeys(opts, ['allowHeavy'], 'config'); if (opts.allowHeavy !== undefined) core.allowHeavy = bool(opts.allowHeavy, 'allowHeavy', 'config', false); return { allowHeavy: core.allowHeavy, lastHeavyJob: core.lastJob }; });
 command({ name: 'log', group: 'Utilidades', signature: 'w3d.log(...valores)', description: 'Escreve na saída do terminal (igual a console.log).', example: 'w3d.log("polígonos:", w3d.inspect().totals.polygons)' },
   (...args: any[]) => { core.emit('log', args.map((a) => (typeof a === 'string' ? a : safeJson(a))).join(' ')); });
 

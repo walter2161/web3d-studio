@@ -40,8 +40,8 @@ const menuItems: { label: string; access: string; items: MenuEntry[] }[] = [
   { label: 'Graph Editors', access: 'D', items: ['Track View - Curve Editor', 'Track View - Dope Sheet', 'sep', 'Schematic View'] },
   { label: 'Rendering', access: 'R', items: ['Render...', 'Render Setup...', 'Environment...', 'sep', 'Material Editor...', 'Material/Map Browser...', 'MapTools...', 'sep', 'WaltGame...', 'Run Game (F12)', 'Export HTML Game...', 'sep', 'View Image File...'] },
   { label: 'Customize', access: 'U', items: ['Customize User Interface...', 'Load Custom UI Scheme...', 'Save Custom UI Scheme...', 'sep', { label: 'Interface', sub: ['Interface: Classic', 'Interface: Flat', 'Interface: Game'] }, { label: 'Language', sub: ['Language: English', 'Language: Português', 'Language: Español'] }, 'sep', 'Preferences...', 'Units Setup...', 'Grid and Snap Settings...'] },
-  { label: 'MAXScript', access: 'X', items: ['New Script', 'Open Script...', 'Run Script...', 'sep', 'MAXScript Listener'] },
-  { label: 'Help', access: 'H', items: ['User Reference', 'MAXScript Reference', 'Tutorials', 'Keyboard Shortcuts', 'What\'s New', 'sep', 'Welcome...', 'About Walt3D...'] },
+  { label: 'MAXScript', access: 'X', items: ['Walt3D Terminal'] },
+  { label: 'Help', access: 'H', items: ['User Reference', 'Terminal Reference', 'Tutorials', 'Keyboard Shortcuts', 'What\'s New', 'sep', 'Welcome...', 'About Walt3D...'] },
 ];
 
 

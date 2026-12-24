@@ -136,10 +136,12 @@ command({
   const steps = num(opts.steps, 'steps', 'extrude', { def: 1, int: true, min: 1, max: 256 });
   // The shape lives on the ground plane: z maps to -y of the 2D shape so that
   // rotating the extrusion upright keeps [x, z] where the user drew it.
-  const s = new THREE.Shape(outer.map((p) => new THREE.Vector2(p[0], -p[1])));
+  // three.js expects a clockwise outline with counter-clockwise holes.
+  const wind = (pts: THREE.Vector2[], clockwise: boolean) => (THREE.ShapeUtils.isClockWise(pts) === clockwise ? pts : pts.slice().reverse());
+  const s = new THREE.Shape(wind(outer.map((p) => new THREE.Vector2(p[0], -p[1])), true));
   if (holesIn !== undefined) {
     if (!Array.isArray(holesIn)) throw new W3DError('"holes" deve ser uma lista de formas.', 'extrude');
-    holesIn.forEach((h: any, i: number) => s.holes.push(new THREE.Path(pts2(h, `holes[${i}]`, 'extrude').map((p) => new THREE.Vector2(p[0], -p[1])))));
+    holesIn.forEach((h: any, i: number) => s.holes.push(new THREE.Path(wind(pts2(h, `holes[${i}]`, 'extrude').map((p) => new THREE.Vector2(p[0], -p[1])), false))));
   }
   let bevel: { size: number; thickness: number; segments: number } | null = null;
   if (opts.bevel !== undefined && opts.bevel !== false && opts.bevel !== 0) {

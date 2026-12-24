@@ -1,3 +1,5 @@
+import '@/terminal/index';
+import { allDocs as terminalDocs } from '@/terminal/registry';
 import { R3Dialog } from './R3Dialog';
 import { useLanguage, Lang } from './LanguageContext';
 import { useMemo, useState } from 'react';
@@ -162,47 +164,6 @@ const userRef_en: HelpPage = {
 // ---------------------------------------------------------------------------
 // EN — MAXScript Reference
 // ---------------------------------------------------------------------------
-const maxscript_en: HelpPage = {
-  title: 'MAXScript Reference',
-  intro: 'MAXScript is Walt3D\'s embedded scripting language. It replicates a subset of the 3ds Max MAXScript language for scene automation, batch operations and custom tools. Open the Listener via MAXScript → MAXScript Listener.',
-  sectionTitles: [
-    '1. Basics', '2. Variables & Types', '3. Scene Access',
-    '4. Creating Objects', '5. Transforms', '6. Modifiers',
-    '7. Iteration', '8. Rendering', '9. Utility Functions',
-  ],
-  sections: [
-    [
-      { p: 'Statements are line-based. A line starting with -- is a comment. Blocks use parentheses. Assignments use =. The Listener echoes the last expression\'s value.' },
-      { code: '-- Hello Walt3D\n"hello" + " " + "world"\n-- Result: "hello world"' },
-    ],
-    [
-      { p: 'Types: integer, float, string, boolean (true/false), array (#(...)), point3 [x,y,z], color, node.' },
-      { code: 'a = 10\nb = 3.14\nname = "MyBox"\npos = [10, 0, 5]\ncol = color 255 128 0' },
-    ],
-    [
-      { ul: ['objects — array of all scene nodes', 'selection — currently selected nodes', '$name — pick by name', '$* — all objects (wildcard)'] },
-      { code: 'for o in objects do print o.name\n$Box01.pos = [0,0,10]' },
-    ],
-    [
-      { code: 'b = box length:20 width:20 height:20\ns = sphere radius:10 pos:[30,0,10]\nc = cylinder radius:5 height:30' },
-    ],
-    [
-      { ul: ['obj.pos — position [x,y,z]', 'obj.rotation — quaternion or euler', 'obj.scale — [sx,sy,sz]', 'move obj [dx,dy,dz]', 'rotate obj (angleaxis 45 [0,0,1])', 'scale obj [2,2,2]'] },
-    ],
-    [
-      { code: 'addModifier $Box01 (Bend angle:45 direction:0 axis:2)\naddModifier selection (TurboSmooth iterations:2)' },
-    ],
-    [
-      { code: 'for i = 1 to 5 do (\n  b = box height:i*10 pos:[i*30, 0, 0]\n)\nwhile $Box01.pos.z < 100 do move $Box01 [0,0,1]' },
-    ],
-    [
-      { ul: ['render() — trigger the render setup dialog', 'renderCurrentFrame() — render active viewport', 'renderRange 0 100 outputPath:"out.png"'] },
-    ],
-    [
-      { ul: ['print value — print to Listener', 'format "% at %\\n" node.name node.pos', 'delete obj — remove from scene', 'clone obj — duplicate', 'group selection — create group'] },
-    ],
-  ],
-};
 
 // ---------------------------------------------------------------------------
 // EN — Tutorials
@@ -448,31 +409,6 @@ const userRef_pt: HelpPage = {
   ],
 };
 
-const maxscript_pt: HelpPage = {
-  title: 'Referência MAXScript',
-  intro: 'MAXScript é a linguagem de script embutida no Walt3D. Ela replica um subconjunto do MAXScript do 3ds Max para automação de cena, operações em lote e ferramentas customizadas. Abra o Listener em MAXScript → MAXScript Listener.',
-  sectionTitles: ['1. Básico', '2. Variáveis e Tipos', '3. Acesso à Cena', '4. Criando Objetos', '5. Transformações', '6. Modificadores', '7. Iteração', '8. Renderização', '9. Funções Utilitárias'],
-  sections: [
-    [
-      { p: 'As instruções são por linha. Uma linha começando com -- é comentário. Blocos usam parênteses. Atribuições usam =. O Listener imprime o valor da última expressão.' },
-      { code: '-- Olá Walt3D\n"olá" + " " + "mundo"\n-- Resultado: "olá mundo"' },
-    ],
-    [
-      { p: 'Tipos: integer, float, string, boolean (true/false), array (#(...)), point3 [x,y,z], color, node.' },
-      { code: 'a = 10\nb = 3.14\nnome = "MinhaCaixa"\npos = [10, 0, 5]\ncor = color 255 128 0' },
-    ],
-    [
-      { ul: ['objects — array com todos os nós da cena', 'selection — nós selecionados', '$nome — buscar por nome', '$* — todos os objetos (wildcard)'] },
-      { code: 'for o in objects do print o.name\n$Box01.pos = [0,0,10]' },
-    ],
-    [{ code: 'b = box length:20 width:20 height:20\ns = sphere radius:10 pos:[30,0,10]\nc = cylinder radius:5 height:30' }],
-    [{ ul: ['obj.pos — posição [x,y,z]', 'obj.rotation — quaternion ou euler', 'obj.scale — [sx,sy,sz]', 'move obj [dx,dy,dz]', 'rotate obj (angleaxis 45 [0,0,1])', 'scale obj [2,2,2]'] }],
-    [{ code: 'addModifier $Box01 (Bend angle:45 direction:0 axis:2)\naddModifier selection (TurboSmooth iterations:2)' }],
-    [{ code: 'for i = 1 to 5 do (\n  b = box height:i*10 pos:[i*30, 0, 0]\n)\nwhile $Box01.pos.z < 100 do move $Box01 [0,0,1]' }],
-    [{ ul: ['render() — abre o Render Setup', 'renderCurrentFrame() — renderiza a viewport ativa', 'renderRange 0 100 outputPath:"out.png"'] }],
-    [{ ul: ['print valor — imprime no Listener', 'format "% em %\\n" node.name node.pos', 'delete obj — remove da cena', 'clone obj — duplica', 'group selection — cria grupo'] }],
-  ],
-};
 
 const tutorials_pt: HelpPage = {
   title: 'Tutoriais Walt3D',
@@ -693,25 +629,6 @@ const userRef_es: HelpPage = {
   ],
 };
 
-const maxscript_es: HelpPage = {
-  title: 'Referencia MAXScript',
-  intro: 'MAXScript es el lenguaje de script embebido en Walt3D. Replica un subconjunto del MAXScript de 3ds Max para automatización de escena, operaciones por lotes y herramientas personalizadas. Abre el Listener en MAXScript → MAXScript Listener.',
-  sectionTitles: ['1. Básico', '2. Variables y Tipos', '3. Acceso a la Escena', '4. Creando Objetos', '5. Transformaciones', '6. Modificadores', '7. Iteración', '8. Renderizado', '9. Funciones Utilitarias'],
-  sections: [
-    [{ p: 'Las instrucciones son por línea. Una línea que empieza con -- es comentario. Los bloques usan paréntesis. Asignación con =. El Listener imprime el valor de la última expresión.' },
-     { code: '-- Hola Walt3D\n"hola" + " " + "mundo"\n-- Resultado: "hola mundo"' }],
-    [{ p: 'Tipos: integer, float, string, boolean, array (#(...)), point3 [x,y,z], color, node.' },
-     { code: 'a = 10\nb = 3.14\nnombre = "MiCaja"\npos = [10, 0, 5]\ncol = color 255 128 0' }],
-    [{ ul: ['objects — array con todos los nodos', 'selection — nodos seleccionados', '$nombre — buscar por nombre', '$* — todos (wildcard)'] },
-     { code: 'for o in objects do print o.name\n$Box01.pos = [0,0,10]' }],
-    [{ code: 'b = box length:20 width:20 height:20\ns = sphere radius:10 pos:[30,0,10]\nc = cylinder radius:5 height:30' }],
-    [{ ul: ['obj.pos, obj.rotation, obj.scale', 'move obj [dx,dy,dz]', 'rotate obj (angleaxis 45 [0,0,1])', 'scale obj [2,2,2]'] }],
-    [{ code: 'addModifier $Box01 (Bend angle:45 direction:0 axis:2)\naddModifier selection (TurboSmooth iterations:2)' }],
-    [{ code: 'for i = 1 to 5 do (\n  b = box height:i*10 pos:[i*30, 0, 0]\n)\nwhile $Box01.pos.z < 100 do move $Box01 [0,0,1]' }],
-    [{ ul: ['render() — abre Render Setup', 'renderCurrentFrame() — renderiza viewport activo', 'renderRange 0 100 outputPath:"out.png"'] }],
-    [{ ul: ['print valor — imprime en Listener', 'format "% en %\\n" node.name node.pos', 'delete obj — elimina', 'clone obj — duplica', 'group selection — crea grupo'] }],
-  ],
-};
 
 const tutorials_es: HelpPage = {
   title: 'Tutoriales Walt3D',
@@ -826,9 +743,62 @@ const whatsNew_es: HelpPage = {
 // ---------------------------------------------------------------------------
 // Aggregate.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Walt3D Terminal reference (MAXScript menu). Built from the terminal's own
+// command registry, so this page can only list commands that really exist.
+// ---------------------------------------------------------------------------
+function terminalPage(lang: 'en' | 'pt' | 'es'): HelpPage {
+  const T = {
+    en: {
+      title: 'Walt3D Terminal Reference',
+      intro: 'The Walt3D Terminal controls the whole app by code. The language is JavaScript (with await) and everything goes through the global object w3d. Open it in MAXScript → Walt3D Terminal. It replaces the old MAXScript Listener: MAXScript syntax is not supported.',
+      basics: '1. Basics',
+      p1: 'Type a script in the editor and press Ctrl+Enter (or Run). Stop interrupts at the next w3d command and undoes what the script had done. Clear empties the output, Open loads a script file into the editor (it never runs by itself) and Save Script downloads the editor contents.',
+      p2: 'Y is up, angles are in degrees and units are the same as in the interface. Everything a script creates is a normal scene object: it appears in the hierarchy, is editable in the Modify panel, is autosaved and exported. A whole run is a single Undo step; if the script fails, everything it did is rolled back and the error shows the line number.',
+      p3: 'For automation from outside (browser console, other tools, an AI agent) use window.w3d. await w3d.run(code) returns { ok, result, logs, error, line }. w3d.help() lists commands, w3d.help("box") explains one, and w3d.schema() returns all of them as JSON. Code received through a link is only placed in the editor for review and asks for confirmation before running; scene files never run code.',
+      note: 'Command descriptions below are written in Portuguese.',
+    },
+    pt: {
+      title: 'Referência do Walt3D Terminal',
+      intro: 'O Walt3D Terminal controla o app inteiro por código. A linguagem é JavaScript (com await) e tudo passa pelo objeto global w3d. Abra em MAXScript → Walt3D Terminal. Ele substitui o antigo MAXScript Listener: a sintaxe MAXScript não é suportada.',
+      basics: '1. Básico',
+      p1: 'Digite um script no editor e pressione Ctrl+Enter (ou Run). Stop interrompe no próximo comando w3d e desfaz o que o script tinha feito. Clear limpa a saída, Open carrega um arquivo de script no editor (nunca executa sozinho) e Save Script baixa o conteúdo do editor.',
+      p2: 'O eixo Y é para cima, ângulos são em graus e as unidades são as mesmas da interface. Tudo o que um script cria é um objeto normal da cena: aparece na hierarquia, é editável no painel Modify, entra no autosave e na exportação. Uma execução inteira é um único Undo; se o script falhar, tudo o que ele fez é desfeito e o erro mostra o número da linha.',
+      p3: 'Para automação externa (console do navegador, outras ferramentas, um agente de IA) use window.w3d. await w3d.run(codigo) retorna { ok, result, logs, error, line }. w3d.help() lista os comandos, w3d.help("box") explica um deles e w3d.schema() devolve todos em JSON. Código recebido por link só é colocado no editor para revisão e pede confirmação antes de executar; arquivos de cena nunca executam código.',
+      note: '',
+    },
+    es: {
+      title: 'Referencia de Walt3D Terminal',
+      intro: 'Walt3D Terminal controla toda la app por código. El lenguaje es JavaScript (con await) y todo pasa por el objeto global w3d. Ábrelo en MAXScript → Walt3D Terminal. Sustituye al antiguo MAXScript Listener: la sintaxis MAXScript no está soportada.',
+      basics: '1. Básico',
+      p1: 'Escribe un script en el editor y pulsa Ctrl+Enter (o Run). Stop interrumpe en el siguiente comando w3d y deshace lo que el script había hecho. Clear limpia la salida, Open carga un archivo de script en el editor (nunca se ejecuta solo) y Save Script descarga el contenido del editor.',
+      p2: 'El eje Y es hacia arriba, los ángulos van en grados y las unidades son las de la interfaz. Todo lo que crea un script es un objeto normal de la escena: aparece en la jerarquía, es editable en el panel Modify, entra en el autoguardado y en la exportación. Una ejecución completa es un único Undo; si el script falla, todo lo que hizo se deshace y el error muestra el número de línea.',
+      p3: 'Para automatización externa (consola del navegador, otras herramientas, un agente de IA) usa window.w3d. await w3d.run(codigo) devuelve { ok, result, logs, error, line }. w3d.help() lista los comandos, w3d.help("box") explica uno y w3d.schema() los devuelve todos en JSON. El código recibido por enlace solo se coloca en el editor para revisión y pide confirmación antes de ejecutarse; los archivos de escena nunca ejecutan código.',
+      note: 'Las descripciones de los comandos están en portugués.',
+    },
+  }[lang];
+  const groups = new Map<string, ReturnType<typeof terminalDocs>>();
+  for (const d of terminalDocs()) { if (!groups.has(d.group)) groups.set(d.group, []); groups.get(d.group)!.push(d); }
+  const sectionTitles = [T.basics];
+  const sections: Block[][] = [[
+    { p: T.p1 }, { p: T.p2 }, { p: T.p3 },
+    { code: 'const b = w3d.box({ width: 2, pos: [0, 0.5, 0], material: "orange" })\nb.modifier("Bend", { angle: 45 })\nawait w3d.frameAll()\nreturn w3d.inspect().totals' },
+    ...(T.note ? [{ p: T.note }] : []),
+  ]];
+  let n = 2;
+  for (const [group, list] of groups) {
+    sectionTitles.push(`${n++}. ${group}`);
+    sections.push(list.flatMap((d): Block[] => [
+      { h: d.name.startsWith('.') ? 'handle' + d.name : 'w3d.' + d.name, p: d.description },
+      { code: `${d.signature}\n\n${d.example}` },
+    ]));
+  }
+  return { title: T.title, intro: T.intro, sectionTitles, sections };
+}
+
 const PAGES: Record<HelpTopic, Record<Lang, HelpPage>> = {
   'user-reference':      { en: userRef_en,   pt: userRef_pt,   es: userRef_es },
-  'maxscript-reference': { en: maxscript_en, pt: maxscript_pt, es: maxscript_es },
+  'maxscript-reference': { en: terminalPage('en'), pt: terminalPage('pt'), es: terminalPage('es') },
   'tutorials':           { en: tutorials_en, pt: tutorials_pt, es: tutorials_es },
   'shortcuts':           { en: shortcuts_en, pt: shortcuts_pt, es: shortcuts_es },
   'whats-new':           { en: whatsNew_en,  pt: whatsNew_pt,  es: whatsNew_es },

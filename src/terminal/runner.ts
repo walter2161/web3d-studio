@@ -33,7 +33,7 @@ function syntaxErrorLine(code: string, message: string): number | undefined {
   const lines = code.split('\n');
   if (lines.length > 3000) return undefined;
   for (let n = 1; n <= lines.length; n++) {
-    try { new AsyncFunction('w3d', 'console', lines.slice(0, n).join('\n')); return undefined; }
+    try { new AsyncFunction('w3d', 'console', lines.slice(0, n).join('\n')); }
     catch (e: any) { if (e?.message === message) return n; }
   }
   return undefined;

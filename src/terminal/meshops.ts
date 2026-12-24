@@ -221,6 +221,42 @@ function catmullClarkOnce(m: MeshData): MeshData {
 
 const chunk3 = (idx: number[]) => { const r: number[][] = []; for (let i = 0; i < idx.length; i += 3) r.push([idx[i], idx[i + 1], idx[i + 2]]); return r; };
 
+/**
+ * Rebuild quads from consecutive triangle pairs that share an edge and face
+ * the same way (how three.js primitives are triangulated). Adds `polys`.
+ */
+export function recoverQuads(m: MeshData): MeshData {
+  if (m.polys) return m;
+  const P = m.positions, I = m.indices, polys: number[][] = [];
+  const normal = (a: number, b: number, c: number) => {
+    const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
+    const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(n[0], n[1], n[2]) || 1;
+    return [n[0] / l, n[1] / l, n[2] / l];
+  };
+  for (let t = 0; t < I.length; t += 3) {
+    const a = [I[t], I[t + 1], I[t + 2]];
+    if (t + 5 < I.length) {
+      const b = [I[t + 3], I[t + 4], I[t + 5]];
+      const extra = b.filter((v) => !a.includes(v));
+      if (extra.length === 1) {
+        const na = normal(a[0], a[1], a[2]), nb = normal(b[0], b[1], b[2]);
+        if (na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2] > 0.7) {
+          // Insert the fourth vertex on the shared edge of the first triangle.
+          for (let k = 0; k < 3; k++) {
+            const u = a[k], v = a[(k + 1) % 3];
+            if (b.includes(u) && b.includes(v)) { polys.push([a[(k + 2) % 3], u, extra[0], v]); break; }
+          }
+          t += 3;
+          continue;
+        }
+      }
+    }
+    polys.push(a);
+  }
+  return { ...m, polys };
+}
+
 // ---------------------------------------------------------------------------
 // Deformers
 // ---------------------------------------------------------------------------
@@ -269,7 +305,9 @@ export function displace(m: MeshData, fn: (x: number, y: number, z: number, i: n
 }
 
 type Axis = 'x' | 'y' | 'z';
-const AX: Record<Axis, [number, number, number]> = { x: [0, 1, 2], y: [1, 2, 0], z: [2, 0, 1] }; // [along, u, v]
+// [along, u, v] — chosen so a positive twist is right-handed about the axis
+// and bend direction 0 points along u (+X for the Y axis).
+const AX: Record<Axis, [number, number, number]> = { x: [0, 2, 1], y: [1, 0, 2], z: [2, 1, 0] };
 
 function alongAxis(m: MeshData, axis: Axis, fn: (t: number, h: number, u: number, v: number) => [number, number, number]): MeshData {
   const [a, ui, vi] = AX[axis];

@@ -45,7 +45,7 @@ export function proceduralDataUrl(p: ProceduralMapPayload): string | null {
   const ctx = canvas.getContext?.('2d');
   if (!ctx) return null;
   const data = p.kind === 'normal' ? normalPixels(p.procedural, p.strength ?? 1) : texturePixels(p.procedural);
-  ctx.putImageData(new ImageData(data, p.procedural.size, p.procedural.size), 0, 0);
+  ctx.putImageData(new ImageData(data as any, p.procedural.size, p.procedural.size), 0, 0);
   const url = canvas.toDataURL('image/png');
   urlCache.set(key, url);
   return url;

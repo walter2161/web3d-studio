@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { core } from './core';
 import { method } from './registry';
-import { DEG, W3DError, bool, checkKeys, color, num, oneOf, r5, str, toDeg, toRad, vec3 } from './validate';
+import { DEG, W3DError, bool, checkKeys, color, num, oneOf, r5, r9, str, toDeg, toRad, vec3 } from './validate';
 import { bagToMesh, buildBaseGeometry, currentGeometry, decompose, geometryToMesh, hasMesh, meshBag, objectMatrix, triangleCountOf, worldBox } from './geom';
 import { makeMaterial } from './materials';
 import * as ops from './meshops';
@@ -144,7 +144,7 @@ export class Handle {
       return this.transformGroup((p) => new THREE.Matrix4().makeTranslation(p.x, p.y, p.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
     }
     const r = this.obj.rotation;
-    return this.transform({ rotation: [r5(r[0] + d[0]), r5(r[1] + d[1]), r5(r[2] + d[2])] });
+    return this.transform({ rotation: [r9(r[0] + d[0]), r9(r[1] + d[1]), r9(r[2] + d[2])] });
   }
   rotateTo(...a: any[]) {
     if (this.obj.isGroup) throw new W3DError('grupos não têm rotação absoluta; use .rotate(rx, ry, rz).', 'rotateTo');
@@ -390,7 +390,9 @@ export class Handle {
     const { geometry, evaluated } = currentGeometry(o);
     if (!geometry) throw new W3DError(`${o.type} não tem geometria.`, 'toMesh');
     if (!evaluated) core.warn(`w3d: os modificadores de "${o.name}" ainda não foram avaliados pela viewport e foram descartados na conversão para malha (use "await w3d.wait()" antes para incluí-los).`);
-    core.update(o.id, { type: 'compound', geometry: meshBag(geometryToMesh(geometry)), modifiers: [] });
+    // Primitives are built from quads split in two triangles: recover them so
+    // subdivision behaves like it does on a quad mesh.
+    core.update(o.id, { type: 'compound', geometry: meshBag(ops.recoverQuads(geometryToMesh(geometry))), modifiers: [] });
     return this;
   }
   private mesh(cmd: string): MeshData {
@@ -556,11 +558,11 @@ function knownParams(type: string): string[] { return PRIM_PARAM_HINTS[type] || 
 // ---- documentation of handle methods (shown by w3d.help) -------------------
 const H = 'Handle (objeto retornado)';
 method({ name: '.move', group: H, signature: '.move(x, y, z) | .move([x, y, z]) → Handle', description: 'Desloca o objeto (relativo). Filhos e membros de grupo acompanham.', example: 'w3d.box().move(0, 1, 0)' });
-method({ name: '.moveTo', group: H, signature: '.moveTo(x, y, z) → Handle', description: 'Posição absoluta no mundo.', example: 'w3d.get("Box001").moveTo(2, 0, 0)' });
+method({ name: '.moveTo', group: H, signature: '.moveTo(x, y, z) → Handle', description: 'Posição absoluta no mundo.', example: 'w3d.box().moveTo(2, 0, 0)' });
 method({ name: '.rotate', group: H, signature: '.rotate(rx, ry, rz) → Handle', description: 'Soma rotação em graus (Euler XYZ). Em grupos gira em torno do centro.', example: 'w3d.box().rotate(0, 45, 0)' });
-method({ name: '.rotateTo', group: H, signature: '.rotateTo(rx, ry, rz) → Handle', description: 'Rotação absoluta em graus.', example: 'w3d.get("Box001").rotateTo(0, 90, 0)' });
+method({ name: '.rotateTo', group: H, signature: '.rotateTo(rx, ry, rz) → Handle', description: 'Rotação absoluta em graus.', example: 'w3d.box().rotateTo(0, 90, 0)' });
 method({ name: '.scale', group: H, signature: '.scale(fator) | .scale(sx, sy, sz) → Handle', description: 'Multiplica a escala atual.', example: 'w3d.sphere().scale(1, 2, 1)' });
-method({ name: '.scaleTo', group: H, signature: '.scaleTo(fator | [sx, sy, sz]) → Handle', description: 'Escala absoluta.', example: 'w3d.get("Box001").scaleTo(2)' });
+method({ name: '.scaleTo', group: H, signature: '.scaleTo(fator | [sx, sy, sz]) → Handle', description: 'Escala absoluta.', example: 'w3d.box().scaleTo(2)' });
 method({ name: '.ground', group: H, signature: '.ground(y = 0) → Handle', description: 'Apoia o objeto: o ponto mais baixo vai para a altura y.', example: 'w3d.sphere({ radius: 1 }).ground()' });
 method({ name: '.set', group: H, signature: '.set({ name, pos, rot, scale, color, visible, material, parent, ...parâmetros }) → Handle', description: 'Altera propriedades e parâmetros do objeto (os mesmos do painel Modify).', example: 'w3d.box().set({ width: 3, heightSegments: 4, name: "Mesa" })' });
 method({ name: '.material', group: H, signature: '.material(cor | { color, metalness, roughness, ... } | w3d.material(...)) → Handle', description: 'Aplica um material PBR.', example: 'w3d.sphere().material({ color: "gold", metalness: 1, roughness: 0.2 })' });
@@ -568,7 +570,7 @@ method({ name: '.parent', group: H, signature: '.parent(handle | nome | null) �
 method({ name: '.clone', group: H, signature: '.clone({ name, offset }) → Handle', description: 'Duplica o objeto e seus filhos.', example: 'w3d.box().clone({ offset: [2, 0, 0] })' });
 method({ name: '.mirror', group: H, signature: '.mirror(eixo = "x", { clone = true, at = 0 }) → Handle', description: 'Espelha no plano perpendicular ao eixo (na coordenada "at"). Por padrão cria uma cópia.', example: 'w3d.box({ pos: [1, 0, 0] }).mirror("x")' });
 method({ name: '.array', group: H, signature: '.array(count, { offset, rotate, scale, radial: { center, axis, angle } }) → Handle[]', description: 'Cria cópias em linha ou em círculo (count inclui o original).', example: 'w3d.cylinder({ radius: 0.1, pos: [2, 0, 0] }).array(8, { radial: { axis: "y" } })' });
-method({ name: '.delete', group: H, signature: '.delete({ keepChildren = false })', description: 'Apaga o objeto (e filhos).', example: 'w3d.get("Box001").delete()' });
+method({ name: '.delete', group: H, signature: '.delete({ keepChildren = false })', description: 'Apaga o objeto (e filhos).', example: 'const b = w3d.box()\nb.delete()' });
 method({ name: '.modifier', group: H, signature: '.modifier(nome, params) → Handle', description: `Adiciona um modificador não destrutivo à pilha (editável no painel Modify). Nomes: ${Object.keys(MODIFIERS).join(', ')}.`, example: 'w3d.box({ height: 3, heightSegments: 12 }).modifier("Bend", { angle: 90, axis: "y" })' });
 method({ name: '.select', group: H, signature: '.select() → Handle', description: 'Seleciona o objeto na interface.', example: 'w3d.box().select()' });
 method({ name: '.bbox', group: H, signature: '.bbox() → { min, max, size, center }', description: 'Caixa envolvente no mundo.', example: 'w3d.sphere().bbox().size' });
@@ -583,7 +585,7 @@ method({ name: '.setVertices', group: M, signature: '.setVertices(lista | (v, i)
 method({ name: '.subdivide', group: M, signature: '.subdivide(iterações = 1) → Handle', description: 'Subdivisão Catmull-Clark.', example: 'w3d.box().subdivide(2)' });
 method({ name: '.smooth', group: M, signature: '.smooth({ iterations, strength }) → Handle', description: 'Suavização Laplaciana.', example: 'w3d.rock().smooth({ iterations: 2 })' });
 method({ name: '.noise', group: M, signature: '.noise({ strength, scale, seed, octaves }) → Handle', description: 'Ruído fractal ao longo da normal (por seed).', example: 'w3d.sphere({ radius: 1 }).noise({ strength: 0.2, scale: 2, seed: 7 })' });
-method({ name: '.bend', group: M, signature: '.bend({ angle, axis = "y", direction = 0 }) → Handle', description: 'Entorta a malha (graus). Para a versão editável use .modifier("Bend").', example: 'w3d.cylinder({ height: 4, heightSegments: 16 }).bend({ angle: 90 })' });
+method({ name: '.bend', group: M, signature: '.bend({ angle, axis = "y", direction = 0 }) → Handle', description: 'Entorta a malha ao longo do eixo (graus); direction gira para onde ela entorta (0 = +X quando o eixo é Y). Para a versão editável use .modifier("Bend").', example: 'w3d.cylinder({ height: 4, heightSegments: 16 }).bend({ angle: 90 })' });
 method({ name: '.twist', group: M, signature: '.twist({ angle, axis = "y" }) → Handle', description: 'Torce a malha (graus).', example: 'w3d.box({ height: 3, heightSegments: 12 }).twist({ angle: 180 })' });
 method({ name: '.taper', group: M, signature: '.taper({ amount, axis = "y" }) → Handle', description: 'Afunila: escala a seção por 1 + amount na ponta.', example: 'w3d.cylinder({ height: 2 }).taper({ amount: -0.6 })' });
 method({ name: '.displace', group: M, signature: '.displace({ strength, fn: (x, y, z, i) => altura } | { strength, texture, scale, seed }) → Handle', description: `Desloca ao longo da normal por função ou textura procedural (${TEXTURE_TYPES.join(', ')}).`, example: 'w3d.plane({ width: 4, height: 4, widthSegments: 40, heightSegments: 40 }).displace({ strength: 0.3, fn: (x, y, z) => Math.sin(x * 3) * Math.cos(z * 3) })' });

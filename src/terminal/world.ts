@@ -8,7 +8,7 @@ import { Handle, resolveId } from './handle';
 import { COMMON_KEYS, createMesh, createObject } from './primitives';
 import { W3DError, bool, checkKeys, color, num, oneOf, r4, r5, vec3 } from './validate';
 import { bagToMesh, currentGeometry, geometryToMesh, hasMesh, meshBag, objectMatrix } from './geom';
-import { boxMesh, hexToRgb, mergeMeshes, paint, transformMesh, triangulate } from './meshops';
+import { boxMesh, ellipsoidMesh, hexToRgb, mergeMeshes, paint, transformMesh, triangulate, tubeMesh } from './meshops';
 import { fbm, makeRng } from './rng';
 import { makeMaterial } from './materials';
 import { EXT_PRIM_DEFAULTS, FOLIAGE_SPECIES } from '@/components/3ds/utils/extendedGeometry';
@@ -159,14 +159,14 @@ command({ name: 'heightAt', group: G, signature: 'w3d.heightAt(terreno, x, z) �
 // Water, sky, fog
 // ---------------------------------------------------------------------------
 command({
-  name: 'water', group: G, signature: 'w3d.water({ size = 50, level = 0, color = "#2f7fa8", opacity = 0.72, name, pos }) → Handle',
+  name: 'water', group: G, signature: 'w3d.water({ size = 50, level = 0, color = "#2a6f97", opacity = 0.85, name, pos }) → Handle',
   description: 'Plano de água translúcido na altura level.', example: 'w3d.water({ size: 120, level: 0.6 })', returns: 'Handle',
 }, (opts: any = {}) => {
   checkKeys(opts, ['size', 'level', 'color', 'opacity', 'name', 'pos', 'parent'], 'water');
   const size = num(opts.size, 'size', 'water', { def: 50, min: 0.01 });
   const level = num(opts.level, 'level', 'water', { def: 0 });
   const pos = vec3(opts.pos, 'pos', 'water', [0, level, 0]);
-  const material = makeMaterial({ name: 'Water', color: color(opts.color, 'color', 'water', '#2f7fa8'), opacity: num(opts.opacity, 'opacity', 'water', { def: 0.72, min: 0.05, max: 1 }), roughness: 0.08, metalness: 0.15, clearcoat: 1, twoSided: true }, 'water');
+  const material = makeMaterial({ name: 'Water', color: color(opts.color, 'color', 'water', '#2a6f97'), opacity: num(opts.opacity, 'opacity', 'water', { def: 0.85, min: 0.05, max: 1 }), roughness: 0.08, metalness: 0.15, clearcoat: 1, twoSided: true }, 'water');
   return createObject('plane', 'Water', { width: size, height: size, widthSegments: 1, heightSegments: 1 }, { name: opts.name, pos, material, parent: opts.parent }, 'water', { properties: { castShadows: false, receiveShadows: true } });
 });
 
@@ -244,11 +244,12 @@ command({
 // ---------------------------------------------------------------------------
 command({
   name: 'scatter', group: G,
-  signature: 'w3d.scatter(objeto, superfície, { count = 100, seed = 1, minHeight, maxHeight, maxSlope, scale = [0.8, 1.2], align = false, rotate = true, sink = 0, keepSource = false, name }) → Handle',
-  description: 'Espalha cópias de um objeto sobre a superfície de outro (terreno ou qualquer malha) usando InstancedMesh: milhares de cópias em uma única chamada de desenho. Filtros: faixa de altura (mundo) e inclinação máxima em graus. O objeto original é removido (keepSource: true o mantém).',
+  signature: 'w3d.scatter(objeto, superfície, { count = 100, seed = 1, minHeight, maxHeight, maxSlope, scale = [0.8, 1.2], align = false, rotate = true, sink = 0, filter, keepSource = false, name }) → Handle',
+  description: 'Espalha cópias de um objeto sobre a superfície de outro (terreno ou qualquer malha) usando InstancedMesh: milhares de cópias em uma única chamada de desenho. Filtros: faixa de altura (mundo), inclinação máxima em graus e filter: (x, y, z) => boolean para áreas livres. O objeto original é removido (keepSource: true o mantém).',
   example: 'const t = w3d.terrain({ seed: 5, size: 80 })\nconst arvores = w3d.scatter(w3d.tree({ type: "pine", height: 3 }), t, { count: 300, seed: 9, minHeight: 1, maxSlope: 30 })', returns: 'Handle do conjunto de instâncias (.params.count)',
 }, (src: any, target: any, opts: any = {}) => {
-  checkKeys(opts, ['count', 'seed', 'minHeight', 'maxHeight', 'maxSlope', 'scale', 'align', 'rotate', 'sink', 'keepSource', 'name'], 'scatter');
+  checkKeys(opts, ['count', 'seed', 'minHeight', 'maxHeight', 'maxSlope', 'scale', 'align', 'rotate', 'sink', 'keepSource', 'name', 'filter'], 'scatter');
+  if (opts.filter !== undefined && typeof opts.filter !== 'function') throw new W3DError('"filter" deve ser uma função (x, y, z) => true/false.', 'scatter');
   const S = core.get(resolveId(src, 'scatter', 'objeto'))!, T = core.get(resolveId(target, 'scatter', 'superfície'))!;
   if (S.id === T.id) throw new W3DError('o objeto e a superfície não podem ser o mesmo.', 'scatter');
   if (!hasMesh(S) || S.type === 'instances') throw new W3DError(`"${S.name}" não é uma malha que possa ser instanciada.`, 'scatter');
@@ -297,6 +298,7 @@ command({
     nrm.copy(e1.subVectors(v[1], v[0]).cross(e2.subVectors(v[2], v[0]))).normalize();
     const yaw = rotate ? rng.next() * Math.PI * 2 : 0, scale = rng.range(sc[0], sc[1]);
     if (py < minH || py > maxH || nrm.y < cosMax) continue;
+    if (opts.filter && !opts.filter(px, py, pz)) continue;
     qy.setFromAxisAngle(up, yaw);
     if (align) q.setFromUnitVectors(up, nrm).multiply(qy); else q.copy(qy);
     eul.setFromQuaternion(q, 'XYZ');
@@ -315,23 +317,112 @@ command({
 // ---------------------------------------------------------------------------
 // Generators
 // ---------------------------------------------------------------------------
-const TREES: Record<string, number> = { oak: 0, elm: 1, yucca: 3, banyan: 4, willow: 5, palm: 6, cherry: 7, spruce: 8, pine: 9, birch: 10, shrub: 11 };
+const TREES: Record<string, { species: number; shape: 'broadleaf' | 'conifer' | 'palm' | 'shrub'; leaf: string; bark: string; height: number }> = {
+  oak:    { species: 0,  shape: 'broadleaf', leaf: '#3f7d33', bark: '#5b4130', height: 6 },
+  elm:    { species: 1,  shape: 'broadleaf', leaf: '#4c8a3a', bark: '#5f4a38', height: 8 },
+  banyan: { species: 4,  shape: 'broadleaf', leaf: '#356e2e', bark: '#54402f', height: 7 },
+  willow: { species: 5,  shape: 'broadleaf', leaf: '#6f9b4a', bark: '#5a4a36', height: 6 },
+  cherry: { species: 7,  shape: 'broadleaf', leaf: '#e8a3b8', bark: '#4a3328', height: 4.5 },
+  birch:  { species: 10, shape: 'broadleaf', leaf: '#7fae45', bark: '#d8d2c4', height: 6 },
+  pine:   { species: 9,  shape: 'conifer',   leaf: '#2c5a34', bark: '#4f3a2b', height: 7 },
+  spruce: { species: 8,  shape: 'conifer',   leaf: '#2f5f4a', bark: '#4a3729', height: 7 },
+  palm:   { species: 6,  shape: 'palm',      leaf: '#4f8f3a', bark: '#8a7458', height: 6 },
+  yucca:  { species: 3,  shape: 'palm',      leaf: '#5f8f4a', bark: '#7a6a52', height: 2 },
+  shrub:  { species: 11, shape: 'shrub',     leaf: '#4a7f36', bark: '#5b4130', height: 1.2 },
+};
+
+/** Light seeded tree mesh (a few hundred triangles) with vertex colours; pivot at the trunk base. */
+export function treeMesh(type: string, height: number, seed: number): MeshData {
+  const def = TREES[type], rng = makeRng(seed * 131 + def.species);
+  const leaf = hexToRgb(def.leaf), bark = hexToRgb(def.bark);
+  const tint = (rgb: number[], k: number): [number, number, number] => [rgb[0] * k, rgb[1] * k, rgb[2] * k];
+  const parts: MeshData[] = [];
+  const H = height;
+  const blob = (c: number[], r: number[], k: number) => {
+    const m = ellipsoidMesh(c, r, 7, 5);
+    const s = rng.int(1, 9999);
+    for (let i = 0; i < m.positions.length; i += 3) {
+      const d = 0.8 + fbm(m.positions[i] * 1.3 / r[0], m.positions[i + 1] * 1.3 / r[1], m.positions[i + 2] * 1.3 / r[2], s, 2) * 0.45;
+      for (let a = 0; a < 3; a++) m.positions[i + a] = c[a] + (m.positions[i + a] - c[a]) * d;
+    }
+    m.polys = undefined;
+    return paint(m, tint(leaf, k));
+  };
+  if (def.shape === 'shrub') {
+    for (let i = 0; i < 4; i++) parts.push(blob([rng.range(-0.3, 0.3) * H, H * rng.range(0.35, 0.6), rng.range(-0.3, 0.3) * H], [H * rng.range(0.35, 0.5), H * rng.range(0.3, 0.45), H * rng.range(0.35, 0.5)], rng.range(0.8, 1.15)));
+    return mergeMeshes(parts);
+  }
+  const lean = [rng.range(-0.06, 0.06) * H, rng.range(-0.06, 0.06) * H];
+  if (def.shape === 'conifer') {
+    const trunkH = H * 0.22;
+    parts.push(paint(tubeLite([[0, 0, 0], [lean[0] * 0.3, trunkH * 1.4, lean[1] * 0.3]], [H * 0.035, H * 0.028], 6), bark as [number, number, number]));
+    const tiers = 4 + (seed % 2);
+    for (let t = 0; t < tiers; t++) {
+      const u = t / tiers, y0 = trunkH + (H - trunkH) * u * 0.82, r = H * 0.26 * (1 - u * 0.72) * rng.range(0.9, 1.1), h = (H - trunkH) * 0.42 * (1 - u * 0.35);
+      parts.push(paint(coneLite([lean[0] * u, y0, lean[1] * u], r, h, 8), tint(leaf, 0.85 + u * 0.35)));
+    }
+    return mergeMeshes(parts);
+  }
+  if (def.shape === 'palm') {
+    const bend = [rng.range(-0.18, 0.18) * H, rng.range(-0.18, 0.18) * H];
+    const top = [bend[0], H * 0.9, bend[1]];
+    parts.push(paint(tubeLite([[0, 0, 0], [bend[0] * 0.25, H * 0.35, bend[1] * 0.25], [bend[0] * 0.7, H * 0.68, bend[1] * 0.7], top], [H * 0.035, H * 0.028, H * 0.024, H * 0.022], 6), bark as [number, number, number]));
+    const fronds = 8 + (seed % 3);
+    for (let f = 0; f < fronds; f++) {
+      const a = (f / fronds) * Math.PI * 2 + rng.range(-0.2, 0.2), len = H * rng.range(0.36, 0.5), w = H * 0.05, droop = rng.range(0.5, 0.9);
+      const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, m: MeshData = { positions: [], indices: [], colors: [] };
+      const segs = 4;
+      for (let k = 0; k <= segs; k++) {
+        const t = k / segs, out = len * t, y = len * (0.28 * Math.sin(t * Math.PI * 0.6) - droop * t * t * 0.55), ww = w * (1 - t * 0.85);
+        for (const sgn of [-1, 1]) { m.positions.push(top[0] + dx * out + px * ww * sgn, top[1] + y, top[2] + dz * out + pz * ww * sgn); const c = tint(leaf, 0.8 + t * 0.4); m.colors!.push(c[0], c[1], c[2]); }
+        if (k < segs) { const b = k * 2; m.indices.push(b, b + 1, b + 3, b, b + 3, b + 2); }
+      }
+      parts.push(m);
+    }
+    return mergeMeshes(parts);
+  }
+  // Broadleaf: trunk plus a cluster of leafy blobs.
+  const trunkTop = [lean[0], H * 0.5, lean[1]];
+  parts.push(paint(tubeLite([[0, 0, 0], [lean[0] * 0.4, H * 0.28, lean[1] * 0.4], trunkTop], [H * 0.05, H * 0.036, H * 0.026], 6), bark as [number, number, number]));
+  const n = 4 + (seed % 3), R = H * 0.3;
+  parts.push(blob([trunkTop[0], H * 0.68, trunkTop[2]], [R * 1.05, R * 0.9, R * 1.05], 1));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4), d = R * rng.range(0.55, 0.9), r = R * rng.range(0.55, 0.8);
+    parts.push(blob([trunkTop[0] + Math.cos(a) * d, H * rng.range(0.55, 0.82), trunkTop[2] + Math.sin(a) * d], [r, r * 0.85, r], rng.range(0.82, 1.18)));
+  }
+  return mergeMeshes(parts);
+}
+
+function tubeLite(points: number[][], radii: number[], radial: number): MeshData {
+  const m = tubeMesh(points, radii, radial, 'flat');
+  return { positions: m.positions, indices: m.indices };
+}
+function coneLite(base: number[], r: number, h: number, radial: number): MeshData {
+  const positions: number[] = [base[0], base[1] + h, base[2], base[0], base[1], base[2]], indices: number[] = [];
+  for (let i = 0; i < radial; i++) { const a = (i / radial) * Math.PI * 2; positions.push(base[0] + Math.cos(a) * r, base[1], base[2] + Math.sin(a) * r); }
+  for (let i = 0; i < radial; i++) { const a = 2 + i, b = 2 + ((i + 1) % radial); indices.push(0, b, a, 1, a, b); }
+  return { positions, indices };
+}
 
 command({
-  name: 'tree', group: G, signature: `w3d.tree({ type = "oak", height, seed = 1, crownRadius, density = 1, name, pos, rot, scale, parent }) → Handle`,
-  description: `Árvore procedural por seed (o mesmo objeto Foliage do painel Create, editável no Modify). Tipos: ${Object.keys(TREES).join(', ')}. O pivô fica na base do tronco.`,
-  example: 'w3d.tree({ type: "pine", height: 6, seed: 4, pos: [3, 0, 0] })', returns: 'Handle',
+  name: 'tree', group: G, signature: 'w3d.tree({ type = "oak", height, seed = 1, detail = "low" | "high", name, pos, rot, scale, parent }) → Handle',
+  description: `Árvore procedural por seed, com pivô na base do tronco. Tipos: ${Object.keys(TREES).join(', ')}. detail "low" gera uma malha leve (ideal para w3d.scatter); "high" cria o objeto Foliage do painel Create (paramétrico no Modify, bem mais pesado).`,
+  example: 'w3d.tree({ type: "pine", height: 6, seed: 4, pos: [3, 0, 0] })\nw3d.tree({ type: "oak", detail: "high", pos: [-3, 0, 0] })', returns: 'Handle',
 }, (opts: any = {}) => {
-  checkKeys(opts, ['type', 'height', 'seed', 'crownRadius', 'density', 'name', 'pos', 'rot', 'scale', 'parent', 'visible'], 'tree');
+  checkKeys(opts, ['type', 'height', 'seed', 'detail', 'name', 'pos', 'rot', 'scale', 'parent', 'visible'], 'tree');
   const type = oneOf(opts.type, 'type', 'tree', Object.keys(TREES), 'oak');
-  const sp = FOLIAGE_SPECIES.find((s) => s.id === TREES[type])!;
-  const height = num(opts.height, 'height', 'tree', { def: sp.height, min: 0.5, max: 200 });
+  const def = TREES[type];
+  const height = num(opts.height, 'height', 'tree', { def: def.height, min: 0.2, max: 200 });
+  const seed = num(opts.seed, 'seed', 'tree', { def: 1, int: true, min: 1 });
+  const detail = oneOf(opts.detail, 'detail', 'tree', ['low', 'high'] as const, 'low');
+  if (detail === 'low') {
+    return createMesh(treeMesh(type, height, seed), 'Tree', { name: opts.name, pos: opts.pos, rot: opts.rot, scale: opts.scale, parent: opts.parent, visible: opts.visible, material: { name: 'Foliage', color: '#ffffff', roughness: 0.9, twoSided: def.shape === 'palm' } }, 'tree');
+  }
+  const sp = FOLIAGE_SPECIES.find((s) => s.id === def.species)!;
   const geometry = {
-    ...EXT_PRIM_DEFAULTS.foliage, species: sp.id, height,
-    crownRadius: num(opts.crownRadius, 'crownRadius', 'tree', { def: r4(sp.crownRadius * (height / sp.height)), min: 0.2 }),
-    leafSize: r4(sp.leafSize * Math.max(0.5, height / sp.height)), branchDensity: sp.branchDensity,
-    density: num(opts.density, 'density', 'tree', { def: 1, min: 0.1, max: 3 }),
-    seed: num(opts.seed, 'seed', 'tree', { def: 1, int: true, min: 1 }), lowPoly: true,
+    ...EXT_PRIM_DEFAULTS.foliage, species: sp.id, height: Math.max(0.5, height),
+    crownRadius: r4(sp.crownRadius * (height / sp.height)), leafSize: r4(sp.leafSize * Math.max(0.5, height / sp.height)),
+    branchDensity: sp.branchDensity, density: 1, seed, lowPoly: true,
   };
   return createObject('foliage', 'Tree', geometry, { ...opts, color: '#ffffff' }, 'tree');
 });
@@ -498,5 +589,8 @@ command({
   for (const m of members) core.update(m.id, { groupId: gid });
   return new Handle(gid);
 });
+
+command({ name: 'random', group: 'Utilidades', signature: 'w3d.random(seed = 1) → { next(), range(a, b), int(a, b), pick(lista), chance(p) }', description: 'Gerador de números aleatórios por seed: a mesma seed sempre produz a mesma sequência (use no lugar de Math.random).', example: 'const r = w3d.random(42)\nfor (let i = 0; i < 10; i++) w3d.box({ pos: [r.range(-5, 5), 0.5, r.range(-5, 5)], scale: r.range(0.5, 1.5) })', returns: 'gerador' },
+  (seed: any = 1) => makeRng(num(seed, 'seed', 'random', { int: true })));
 
 export { bagToMesh };

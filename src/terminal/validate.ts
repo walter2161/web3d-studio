@@ -117,7 +117,9 @@ function lev(a: string, b: string): number {
 }
 
 export const DEG = Math.PI / 180;
-export const toRad = (v: Vec3): Vec3 => [v[0] * DEG, v[1] * DEG, v[2] * DEG];
+/** Radians keep 9 decimals so degrees round-trip exactly (90° stays 90°). */
+export const r9 = (n: number) => Math.round(n * 1e9) / 1e9;
+export const toRad = (v: Vec3): Vec3 => [r9(v[0] * DEG), r9(v[1] * DEG), r9(v[2] * DEG)];
 export const toDeg = (v: Vec3): Vec3 => [r4(v[0] / DEG), r4(v[1] / DEG), r4(v[2] / DEG)];
 export const r4 = (n: number) => Math.round(n * 1e4) / 1e4;
 export const r5 = (n: number) => Math.round(n * 1e5) / 1e5;

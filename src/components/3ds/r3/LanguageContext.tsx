@@ -83,7 +83,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'New Script': 'Novo Script', 'Open Script...': 'Abrir Script...',
     'Run Script...': 'Executar Script...', 'MAXScript Listener': 'Listener MAXScript',
     // Help
-    'User Reference': 'Referência do Usuário', 'MAXScript Reference': 'Referência MAXScript',
+    'User Reference': 'Referência do Usuário', 'MAXScript Reference': 'Referência MAXScript', 'Terminal Reference': 'Referência do Terminal',
     Tutorials: 'Tutoriais', 'Welcome...': 'Bem-vindo...', 'About Walt3D...': 'Sobre Walt3D...',
     // Common UI
     OK: 'OK', Cancel: 'Cancelar', Apply: 'Aplicar', Yes: 'Sim', No: 'Não',
@@ -376,7 +376,7 @@ const dict: Record<Lang, Record<string, string>> = {
     'Grid and Snap Settings...': 'Ajustes de Rejilla y Snap...',
     'New Script': 'Nuevo Script', 'Open Script...': 'Abrir Script...',
     'Run Script...': 'Ejecutar Script...', 'MAXScript Listener': 'Listener MAXScript',
-    'User Reference': 'Referencia del Usuario', 'MAXScript Reference': 'Referencia MAXScript',
+    'User Reference': 'Referencia del Usuario', 'MAXScript Reference': 'Referencia MAXScript', 'Terminal Reference': 'Referencia del Terminal',
     Tutorials: 'Tutoriales', 'Welcome...': 'Bienvenido...', 'About Walt3D...': 'Acerca de Walt3D...',
     OK: 'OK', Cancel: 'Cancelar', Apply: 'Aplicar', Yes: 'Sí', No: 'No',
     Name: 'Nombre', Color: 'Color', Size: 'Tamaño', Position: 'Posición', Rotation: 'Rotación',

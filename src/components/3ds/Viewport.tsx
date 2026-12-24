@@ -346,7 +346,9 @@ export const Viewport = ({
         {orthographic && <OrthoZoomSync distance={distanceRef.current} />}
         <SceneEnvSync
           backgroundColor={env.backgroundColor}
-          fogEnabled={env.fogEnabled}
+          // Fog belongs to shaded views only: in wireframe/orthographic views it
+          // would hide the wires as soon as the camera steps back.
+          fogEnabled={env.fogEnabled && isLitMode}
           fogColor={env.fogColor}
           fogNear={env.fogNear}
           fogFar={env.fogFar}

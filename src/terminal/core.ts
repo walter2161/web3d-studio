@@ -29,6 +29,8 @@ class Core {
   tracks: AnimationTrack[] = [];
   selection: string[] = [];
   allowHeavy = false;
+  /** Where the last marching-cubes job ran (for diagnostics). */
+  lastJob: 'worker' | 'main' | null = null;
   private tx: Tx | null = null;
   private flushQueued = false;
   private tracksDirty = false;
