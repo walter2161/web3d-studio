@@ -93,7 +93,8 @@ export class Handle {
 
   /** Current scene record (throws when the object was deleted). */
   get obj(): SceneObject {
-    const o = core.get(this.id);
+    let o = core.get(this.id);
+    if (!o && !core.inTransaction) { core.sync(); o = core.get(this.id); }
     if (!o) throw new W3DError('este handle aponta para um objeto que não existe mais (foi apagado ou desfeito).');
     return o;
   }

@@ -20,7 +20,9 @@ const impls = new Map<string, (...args: any[]) => any>();
 /** Register a w3d.* command (documentation + implementation together). */
 export function command<T extends (...args: any[]) => any>(doc: CommandDoc, fn: T): T {
   docs.set(doc.name, doc);
-  const wrapped = ((...args: any[]) => { core.check(); return fn(...args); }) as T;
+  // Outside a run the working copy is refreshed first, so commands always see
+  // edits made in the interface since the last call.
+  const wrapped = ((...args: any[]) => { core.check(); if (!core.inTransaction) core.sync(); return fn(...args); }) as T;
   impls.set(doc.name, wrapped);
   return wrapped;
 }

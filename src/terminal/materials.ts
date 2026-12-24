@@ -32,6 +32,7 @@ export interface MaterialPayload {
   normalScale?: number;
 }
 
+const EDITOR_TYPES = ['Standard', 'Blend', 'Composite', 'Double Sided', 'Multi/Sub-Object', 'Raytrace', 'Matte/Shadow', 'Top/Bottom', 'Shellac', 'Morpher'];
 let matCounter = 0;
 
 export function textureRecipe(spec: any, cmd: string): { recipe: TextureRecipe; repeat: [number, number]; normal: number } {
@@ -65,6 +66,8 @@ export function textureRecipe(spec: any, cmd: string): { recipe: TextureRecipe; 
 /** Validate a material spec (string colour, options object or existing payload). */
 export function makeMaterial(spec: any, cmd = 'material'): MaterialPayload {
   if (spec && typeof spec === 'object' && spec.w3d === true && spec.type) return spec as MaterialPayload;
+  // Materials assigned by the Material Editor (or carried over from another object) pass through untouched.
+  if (spec && typeof spec === 'object' && EDITOR_TYPES.includes(spec.type)) return spec as MaterialPayload;
   if (typeof spec === 'string' || typeof spec === 'number') spec = { color: spec };
   if (!spec || typeof spec !== 'object') throw new W3DError('material deve ser uma cor ("#rrggbb") ou um objeto { color, metalness, roughness, ... }.', cmd);
   checkKeys(spec, MATERIAL_KEYS, cmd);

@@ -26,3 +26,6 @@ export const getViewportHandle = (key: string = 'perspective'): ViewportHandle |
 };
 
 export const getAllViewportHandles = (): ViewportHandle[] => Array.from(handles.values());
+
+/** True when a viewport with this exact key is currently mounted. */
+export const hasViewport = (key: string): boolean => handles.has(key);

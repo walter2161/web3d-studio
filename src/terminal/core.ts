@@ -119,6 +119,16 @@ class Core {
     this.sync();
   }
 
+  /** Run something outside the transaction (undo/redo): what came before is
+   *  committed as its own Undo step, and a run's transaction reopens after. */
+  async outside(fn: () => Promise<void>) {
+    this.check();
+    const explicit = !!this.tx && !this.tx.implicit;
+    this.commit();
+    await fn();
+    if (explicit) this.begin(false); else this.sync();
+  }
+
   /** Refuse/warn on very heavy single operations before doing the work. */
   budget(triangles: number, cmd: string) {
     if (triangles > LIMITS.maxTrianglesPerOp && !this.allowHeavy) {
