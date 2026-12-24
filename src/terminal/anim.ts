@@ -13,7 +13,7 @@ function retangent(keys: Keyframe[]): Keyframe[] {
       else if (next) d[a] = (next.position[a] - k.position[a]) / 3;
       else if (prev) d[a] = (k.position[a] - prev.position[a]) / 3;
     }
-    return { ...k, outTangent: [d[0], d[1], d[2]], inTangent: [-d[0], -d[1], -d[2]] };
+    return { ...k, outTangent: [d[0], d[1], d[2]], inTangent: [-d[0] || 0, -d[1] || 0, -d[2] || 0] };
   });
 }
 

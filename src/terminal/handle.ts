@@ -459,6 +459,17 @@ export class Handle {
     return this.setMesh(m);
   }
 
+  setFaces(faces: number[][]) {
+    const m = this.mesh('setFaces');
+    if (!Array.isArray(faces) || !faces.length) throw new W3DError('passe uma lista de faces com três ou mais índices.', 'setFaces');
+    const polys = faces.map((f, i) => {
+      if (!Array.isArray(f) || f.length < 3 || new Set(f).size !== f.length) throw new W3DError(`face ${i} deve ter três ou mais índices diferentes.`, 'setFaces');
+      for (const idx of f) num(idx, `faces[${i}]`, 'setFaces', { int: true, min: 0, max: m.positions.length / 3 - 1 });
+      return f.slice();
+    });
+    return this.setMesh({ ...m, polys, indices: ops.triangulate(polys) });
+  }
+
   // ---- mesh operations (bake into the mesh) -------------------------------
   subdivide(iterations = 1) {
     num(iterations, 'iterations', 'subdivide', { int: true, min: 1, max: 5 });
@@ -590,3 +601,5 @@ method({ name: '.twist', group: M, signature: '.twist({ angle, axis = "y" }) →
 method({ name: '.taper', group: M, signature: '.taper({ amount, axis = "y" }) → Handle', description: 'Afunila: escala a seção por 1 + amount na ponta.', example: 'w3d.cylinder({ height: 2 }).taper({ amount: -0.6 })' });
 method({ name: '.displace', group: M, signature: '.displace({ strength, fn: (x, y, z, i) => altura } | { strength, texture, scale, seed }) → Handle', description: `Desloca ao longo da normal por função ou textura procedural (${TEXTURE_TYPES.join(', ')}).`, example: 'w3d.plane({ width: 4, height: 4, widthSegments: 40, heightSegments: 40 }).displace({ strength: 0.3, fn: (x, y, z) => Math.sin(x * 3) * Math.cos(z * 3) })' });
 method({ name: '.sculpt', group: M, signature: '.sculpt({ pos, radius, strength, type: "inflate" | "grab" | "smooth" | "crease", symmetry: "x" | "y" | "z", dir }) → Handle', description: 'Uma pincelada de escultura na posição (mundo). Com symmetry a pincelada é espelhada.', example: 'w3d.sphere({ radius: 1, widthSegments: 48, heightSegments: 32 }).sculpt({ pos: [0.6, 0.5, 0.7], radius: 0.4, strength: 0.2, type: "inflate", symmetry: "x" })' });
+
+method({ name: '.setFaces', group: M, signature: '.setFaces([[a,b,c,...], ...]) → Handle', description: 'Substitui as faces da malha (índices dos vértices existentes).', example: 'w3d.mesh({ vertices: [[0,0,0],[1,0,0],[0,1,0]], faces: [[0,1,2]] }).setFaces([[0,2,1]])' });

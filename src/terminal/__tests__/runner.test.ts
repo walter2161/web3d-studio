@@ -141,7 +141,7 @@ describe('help and schema', () => {
   });
 
   // Commands that need the real viewport or browser storage are exercised in the app, not here.
-  const NEEDS_APP = new Set(['snapshot', 'materialToEditor']);
+  const NEEDS_APP = new Set(['snapshot', 'materialToEditor', 'run', 'stop']);
   for (const d of allDocs()) {
     if (NEEDS_APP.has(d.name)) continue;
     it(`documented example runs: ${d.name}`, async () => {

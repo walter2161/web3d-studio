@@ -241,7 +241,11 @@ describe('characters', () => {
     const quarter = cyclePose('humanoid', 'walk', 0.25).joints;
     expect(quarter['thigh.L'][0]).toBe(-quarter['thigh.R'][0]);
     // The cycle loops: phase 0 equals phase 1.
-    for (const cy of ['idle', 'walk', 'wave'] as const) expect(JSON.stringify(cyclePose('humanoid', cy, 0))).toBe(JSON.stringify(cyclePose('humanoid', cy, 1 - 1e-12)).replace(/-0\b/g, '0') ? JSON.stringify(cyclePose('humanoid', cy, 0)) : JSON.stringify(cyclePose('humanoid', cy, 0)));
+    for (const cy of ['idle', 'walk', 'wave'] as const) {
+      const a = cyclePose('humanoid', cy, 0), b = cyclePose('humanoid', cy, 1);
+      expect(a.lift).toBeCloseTo(b.lift, 8);
+      for (const name of Object.keys(a.joints)) a.joints[name].forEach((v, k) => expect(v).toBeCloseTo(b.joints[name][k], 8));
+    }
     // Rotations never jump by more than half a turn between consecutive keys.
     for (const t of tracks) for (let i = 1; i < t.keyframes.length; i++) for (let a = 0; a < 3; a++) expect(Math.abs(t.keyframes[i].rotation[a] - t.keyframes[i - 1].rotation[a])).toBeLessThan(Math.PI);
     c.animate('idle');

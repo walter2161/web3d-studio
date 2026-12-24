@@ -143,7 +143,8 @@ export function terrainHeight(o: SceneObject, x: number, z: number): number | nu
   if (fx < 0 || fz < 0 || fx > n || fz > n) return null;
   const i = Math.min(n - 1, Math.floor(fx)), j = Math.min(n - 1, Math.floor(fz)), u = fx - i, v = fz - j;
   const y = (a: number, b: number) => P[(b * s + a) * 3 + 1];
-  const h = y(i, j) * (1 - u) * (1 - v) + y(i + 1, j) * u * (1 - v) + y(i, j + 1) * (1 - u) * v + y(i + 1, j + 1) * u * v;
+  // Interpolate the actual two triangles, not a bilinear patch.
+  const h = v >= u ? y(i, j) * (1 - v) + y(i, j + 1) * (v - u) + y(i + 1, j + 1) * u : y(i, j) * (1 - u) + y(i + 1, j + 1) * v + y(i + 1, j) * (u - v);
   return h * (o.scale[1] || 1) + o.position[1];
 }
 

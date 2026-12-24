@@ -89,6 +89,8 @@ export function TerminalWindow({ open, onClose, pendingScript, onPendingHandled,
   useEffect(() => {
     if (!pendingScript) return;
     setConfirm(pendingScript);
+    setCode(pendingScript.code);
+    setTab('terminal');
     onPendingHandled?.();
   }, [pendingScript, onPendingHandled]);
 
@@ -213,7 +215,7 @@ export function TerminalWindow({ open, onClose, pendingScript, onPendingHandled,
         <span className="text-white text-[11px] font-bold px-1">Walt3D Terminal</span>
         <div className="flex items-center gap-[2px]">
           <button type="button" title={dock === 'float' ? 'Acoplar embaixo' : 'Janela flutuante'} aria-label={dock === 'float' ? 'Acoplar embaixo' : 'Janela flutuante'}
-            className="w-4 h-4 bevel-raised bg-win-face flex items-center justify-center" onClick={() => onDockChange?.(dock === 'float' ? 'bottom' : 'float')}>
+            className="w-4 h-4 bevel-raised bg-win-face flex items-center justify-center" onClick={() => { try { localStorage.setItem(LS, JSON.stringify({ ...load(), code, history, rect, height })); } catch {} onDockChange?.(dock === 'float' ? 'bottom' : 'float'); }}>
             {dock === 'float' ? <PanelBottom size={10} /> : <AppWindow size={10} />}
           </button>
           <button type="button" title="Fechar" aria-label="Fechar terminal" className="w-4 h-4 bevel-raised bg-win-face flex items-center justify-center" onClick={onClose}><X size={10} strokeWidth={3} /></button>

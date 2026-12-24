@@ -182,7 +182,7 @@ describe('scatter (instances)', () => {
     expect(a.type).toBe('instances');
     expect(a.obj.geometry.transforms).toHaveLength(200 * 7);
     expect(w3d.inspect([a]).objects[0].instances).toBe(200);
-    expect(w3d.find('Rock*')).toHaveLength(0); // the source was consumed
+    expect(w3d.find({ type: 'mesh' }).filter((h: any) => h.name.startsWith('Rock'))).toHaveLength(0); // the source was consumed
     const b = w3d.scatter(w3d.rock({ seed: 1 }), t, { count: 200, seed: 7 });
     expect(b.obj.geometry.transforms).toEqual(a.obj.geometry.transforms);
     const c = w3d.scatter(w3d.rock({ seed: 1 }), t, { count: 200, seed: 8 });

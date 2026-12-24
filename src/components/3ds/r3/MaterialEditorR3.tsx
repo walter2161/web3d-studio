@@ -318,7 +318,7 @@ if (typeof window !== 'undefined') {
 export function payloadToSlot(payload: any, fallbackColor: string, fallbackName: string): Partial<R3Material> {
   if (!payload || typeof payload !== 'object') return { diffuse: fallbackColor };
   const pbrExtra: Record<string, any> = {};
-  for (const k of ['transmission', 'ior', 'thickness', 'clearcoat', 'clearcoatRoughness', 'normalMap', 'normalScale', 'vertexColors', 'w3d']) {
+  for (const k of ['transmission', 'ior', 'thickness', 'clearcoat', 'clearcoatRoughness', 'normalMap', 'normalScale', 'vertexColors', 'emissive', 'w3d']) {
     if (payload[k] !== undefined) pbrExtra[k] = payload[k];
   }
   if (payload.map?.procedural) pbrExtra.map = payload.map;
@@ -539,7 +539,7 @@ export const MaterialEditorR3 = ({ open, onOpenChange, selectedObject, onMateria
       metalness: m.metalness,
       roughness: m.roughness,
       opacity: m.opacity / 100,
-      emissive: m.diffuse,
+      emissive: extra.emissive ?? m.diffuse,
       emissiveIntensity: m.selfIllumination > 0 ? (m.selfIllumination / 100) * (m.emissiveIntensity || 1) : 0,
       // A bitmap chosen in the editor wins over a procedural texture from the terminal.
       map: mapPayload(m.maps.diffuse) ?? extra.map ?? null,

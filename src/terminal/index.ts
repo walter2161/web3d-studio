@@ -40,6 +40,9 @@ command({
 command({ name: 'textures', group: 'Materiais', signature: 'w3d.textures() → nomes', description: 'Lista as texturas procedurais disponíveis.', example: 'w3d.textures()', returns: 'lista de nomes' },
   () => [...TEXTURE_TYPES]);
 
+command({ name: 'run', group: 'Utilidades', signature: 'await window.w3d.run(codigo) → { ok, result, logs, error, line }', description: 'Executa JavaScript com await no mesmo estado de cena da interface. Uma execução vira um único Undo; falhas revertem as alterações. Para automação externa use window.w3d.run. Não permite execução recursiva.', example: 'await w3d.run("return 1 + 2")', returns: 'Promise<{ ok, result, logs, error, line }>' }, (code: string) => runScript(code, createW3D()));
+command({ name: 'stop', group: 'Utilidades', signature: 'window.w3d.stop()', description: 'Solicita interrupção da execução atual no próximo comando w3d ou await. Não interrompe um loop JavaScript puro que não chama w3d nem cede tempo à interface.', example: 'w3d.stop()' }, () => stop());
+
 export interface W3D {
   run(code: string): Promise<RunResult>;
   stop(): void;
